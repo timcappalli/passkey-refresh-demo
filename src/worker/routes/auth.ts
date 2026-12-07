@@ -1,0 +1,71 @@
+import { Hono } from 'hono';
+import { type AuthenticationResponseJSON, generateAuthenticationOptions } from '@simplewebauthn/server';
+import { ALG, type AppEnv, now, rp } from '../lib/env';
+import { consumeCeremony, startCeremony } from '../lib/ceremony';
+import { mintSession } from '../lib/session';
+import { getPasskey, parseTransports, verifyAssertion } from '../lib/webauthn';
+
+export type RefreshPayload = { userId: string; oldCredentialId: string; transports: string[] };
+
+export const auth = new Hono<AppEnv>();
+
+/** Discoverable-credential request options (used by both autofill and the button). */
+auth.post('/options', async (c) => {
+  const options = await generateAuthenticationOptions({
+    rpID: rp(c.env).rpID,
+    userVerification: 'preferred',
+    timeout: 5 * 60_000,
+  });
+  await startCeremony(c, 'auth', { challenge: options.challenge });
+  return c.json(options);
+});
+
+auth.post('/verify', async (c) => {
+  const { response } = await c.req.json<{ response: AuthenticationResponseJSON }>();
+  const ceremony = await consumeCeremony(c, 'auth');
+  if (!ceremony?.challenge) return c.json({ error: 'This sign-in attempt expired. Please try again.' }, 400);
+
+  const passkey = await getPasskey(c.env, response.id);
+  if (!passkey || passkey.status !== 'enabled') {
+    // The client signals this credential as unknown so the provider can hide it.
+    return c.json(
+      {
+        error: passkey
+          ? 'That passkey was replaced. Use your new passkey instead.'
+          : 'We don’t recognize that passkey.',
+        unknownCredential: true,
+        credentialId: response.id,
+        rpId: rp(c.env).rpID,
+      },
+      401,
+    );
+  }
+  if (response.response.userHandle && response.response.userHandle !== passkey.user_id) {
+    return c.json({ error: 'That passkey doesn’t belong to this account.' }, 401);
+  }
+
+  let verification;
+  try {
+    verification = await verifyAssertion(c.env, response, ceremony.challenge, passkey);
+  } catch (err) {
+    console.error('Authentication verification failed', err);
+    return c.json({ error: 'We couldn’t verify that passkey.' }, 400);
+  }
+  if (!verification.verified) return c.json({ error: 'We couldn’t verify that passkey.' }, 400);
+
+  await c.env.DB.prepare('UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?')
+    .bind(verification.authenticationInfo.newCounter, now(), passkey.id)
+    .run();
+
+  if (passkey.alg === ALG.ES256) {
+    // Legacy algorithm: no session yet. Hand the user to the "Refresh your passkey" interstitial.
+    await startCeremony<RefreshPayload>(c, 'refresh', {
+      userId: passkey.user_id,
+      payload: { userId: passkey.user_id, oldCredentialId: passkey.id, transports: parseTransports(passkey) },
+    });
+    return c.json({ next: 'refresh' });
+  }
+
+  await mintSession(c, passkey.user_id);
+  return c.json({ next: 'account' });
+});

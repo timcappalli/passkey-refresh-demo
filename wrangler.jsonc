@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "passkey-refresh-demo",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "passkey-refresh-demo",
+      // Replace with the id from `npx wrangler d1 create passkey-refresh-demo` before deploying.
+      "database_id": "203fe961-8383-4226-a8ad-6285fa1e2d88",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // Override these for your deployed domain (e.g. in a `[env.production]` block or the dashboard).
+    "RP_ID": "passkey-refresh-demo.cloudauth.dev",
+    "RP_NAME": "Passkey Refresh Demo",
+    // Comma-separated list of allowed origins.
+    "ORIGIN": "https://passkey-refresh-demo.cloudauth.dev"
+  },
+  "triggers": {
+    "crons": ["0 3 * * *"]
+  },
+  "observability": { "enabled": true }
+}

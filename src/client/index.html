@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign in · Juniper &amp; Co.</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="module" src="./login.ts"></script>
+</head>
+<body>
+  <div class="promo">Free shipping on orders over $50 · Easy 60-day returns</div>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="logo" href="/">
+        <svg class="logo__mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 29V13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          <path d="M16 18c-3-1-5.5-3.5-6-7 3 .3 5.4 2.2 6 5M16 15c2.6-1 4.8-3.3 5.2-6.3-2.7.3-4.7 2-5.2 4.5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" />
+          <circle cx="11" cy="22" r="2.4" fill="currentColor" /><circle cx="21" cy="21" r="2.4" fill="currentColor" /><circle cx="16" cy="6" r="2.6" fill="currentColor" />
+        </svg>
+        <span class="logo__text">Juniper <em>&amp;</em> Co.</span>
+      </a>
+      <nav class="site-nav" aria-label="Departments">
+        <span>New</span><span>Home</span><span>Garden</span><span>Kitchen</span><span>Gifts</span><span>Sale</span>
+      </nav>
+      <div class="site-header__tools">
+        
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" role="img" aria-label="Search"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" stroke-linecap="round" /></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" role="img" aria-label="Bag"><path d="M5 8h14l-1 12H6z" stroke-linejoin="round" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>
+      </div>
+    </div>
+  </header>
+  <main>
+    <!-- Sign in + create account -->
+    <section id="view-signin">
+      <p class="page-kicker">Your account</p>
+      <div class="auth-grid" id="auth-grid">
+        <div class="panel">
+          <h1 id="signin-title">Sign in</h1>
+          <p class="lede" id="signin-lede">Welcome back. Use the passkey saved on your device or password manager.</p>
+          <div class="notice" id="signin-notice" role="status" hidden></div>
+          <form id="signin-form" novalidate>
+            <div class="field">
+              <label for="signin-email">Email address</label>
+              <input id="signin-email" name="username" type="email" autocomplete="username webauthn" inputmode="email" spellcheck="false" />
+            </div>
+            <button class="btn btn--primary btn--block" type="submit" id="signin-button">
+              <span class="btn-icon" data-icon="passkey"></span>
+              Sign in with a passkey
+            </button>
+          </form>
+          <p class="fine-print" id="signin-alt">
+            <button class="btn btn--link" type="button" id="start-over" hidden>Not you? Start over</button>
+          </p>
+        </div>
+
+        <div class="panel" id="create-panel">
+          <h2>New to Juniper &amp; Co.?</h2>
+          <p class="lede">Create an account in seconds — no password to remember.</p>
+          <ul class="perks">
+            <li>Track orders and returns</li>
+            <li>Save favorites and wish lists</li>
+            <li>Faster checkout</li>
+          </ul>
+          <div class="notice notice--error" id="create-notice" role="alert" hidden></div>
+          <form id="create-form" novalidate>
+            <div class="field">
+              <label for="create-name">Full name</label>
+              <input id="create-name" name="name" type="text" autocomplete="name" required maxlength="100" />
+            </div>
+            <div class="field">
+              <label for="create-email">Email address</label>
+              <input id="create-email" name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" required maxlength="200" />
+            </div>
+            <button class="btn btn--outline btn--block" type="submit" id="create-button">Create account</button>
+          </form>
+          <p class="fine-print">We’ll ask your device to save a passkey for this account.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Refresh interstitial -->
+    <section id="view-refresh" hidden>
+      <div class="auth-grid single">
+        <div class="panel refresh">
+          <div class="refresh__icon" data-icon="refresh"></div>
+          <h1>Refresh your passkey</h1>
+          <!-- TODO: replace placeholder copy -->
+          <p class="lede">
+            Placeholder copy: We’re upgrading how your passkey protects your account. It only takes a moment, and
+            you’ll use it to sign in just like before.
+          </p>
+          <div class="notice notice--error" id="refresh-notice" role="alert" hidden></div>
+          <div class="actions">
+            <button class="btn btn--primary" type="button" id="refresh-start" style="min-width: 200px">Start</button>
+            <button class="btn btn--link" type="button" id="refresh-cancel">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <span>Juniper &amp; Co. is a fictional store for a passkey demo.</span>
+      <nav aria-label="Footer"><span>Help</span><span>Privacy</span><span>Terms</span></nav>
+    </div>
+  </footer>
+  <button class="dev-toggle" type="button" id="no-test-toggle" aria-pressed="false"></button>
+</body>
+</html>

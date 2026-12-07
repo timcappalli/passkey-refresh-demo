@@ -1,0 +1,21 @@
+# Ignore everything by default, then allow project files explicitly.
+# Patterns are anchored with a leading "/" so they only match at the repo root.
+*
+
+!/.gitignore
+!/mise.toml
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+!/vite.config.ts
+!/wrangler.jsonc
+!/README.md
+
+!/src/
+!/src/**
+!/migrations/
+!/migrations/**
+
+# Build artifacts that can land inside allowed folders
+.wrangler/
+dist/

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My account · Juniper &amp; Co.</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="module" src="./account.ts"></script>
+</head>
+<body>
+  <div class="promo">Free shipping on orders over $50 · Easy 60-day returns</div>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="logo" href="/">
+        <svg class="logo__mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 29V13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          <path d="M16 18c-3-1-5.5-3.5-6-7 3 .3 5.4 2.2 6 5M16 15c2.6-1 4.8-3.3 5.2-6.3-2.7.3-4.7 2-5.2 4.5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" />
+          <circle cx="11" cy="22" r="2.4" fill="currentColor" /><circle cx="21" cy="21" r="2.4" fill="currentColor" /><circle cx="16" cy="6" r="2.6" fill="currentColor" />
+        </svg>
+        <span class="logo__text">Juniper <em>&amp;</em> Co.</span>
+      </a>
+      <nav class="site-nav" aria-label="Departments">
+        <span>New</span><span>Home</span><span>Garden</span><span>Kitchen</span><span>Gifts</span><span>Sale</span>
+      </nav>
+      <div class="site-header__tools">
+        <span class="header-user" id="header-user"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" role="img" aria-label="Search"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" stroke-linecap="round" /></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" role="img" aria-label="Bag"><path d="M5 8h14l-1 12H6z" stroke-linejoin="round" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="account-head">
+      <p class="page-kicker">Your account</p>
+      <h1 id="greeting">My account</h1>
+      <p id="greeting-sub"></p>
+    </div>
+
+    <div class="account-layout">
+      <nav class="side-nav" aria-label="Account">
+        <a href="#details" aria-current="true">Account details</a>
+        <a href="#passkeys">Sign-in &amp; passkeys</a>
+        <span>Orders</span>
+        <span>Addresses</span>
+        <span>Favorites</span>
+        <hr />
+        <button type="button" id="sign-out">Sign out</button>
+      </nav>
+
+      <div>
+        <section class="card" id="details" aria-labelledby="details-title">
+          <div class="card__head">
+            <h2 id="details-title">Account details</h2>
+          </div>
+          <div class="card__body">
+            <dl class="details" id="details-list">
+              <div><dt>Name</dt><dd id="d-name">—</dd></div>
+              <div><dt>Email</dt><dd id="d-email">—</dd></div>
+              <div><dt>Member since</dt><dd id="d-since">—</dd></div>
+              <div><dt>Account ID</dt><dd class="mono" id="d-id">—</dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <section class="card" id="passkeys" aria-labelledby="passkeys-title">
+          <div class="card__head">
+            <h2 id="passkeys-title">Passkeys</h2>
+            <p>Passkeys let you sign in with your fingerprint, face, or screen lock. Demo passkeys are removed after 7 days.</p>
+          </div>
+          <div class="notice notice--error" id="passkeys-notice" role="alert" hidden style="margin: 16px 28px 0"></div>
+          <ul class="passkeys" id="passkey-list" style="margin-top: 12px">
+            <li class="loading">Loading…</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <span>Juniper &amp; Co. is a fictional store for a passkey demo.</span>
+      <nav aria-label="Footer"><span>Help</span><span>Privacy</span><span>Terms</span></nav>
+    </div>
+  </footer>
+</body>
+</html>

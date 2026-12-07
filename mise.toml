@@ -1,0 +1,35 @@
+[tools]
+node = "lts"
+
+[tasks.setup]
+description = "Install dependencies and apply local D1 migrations"
+run = ["npm install", "mise run db:migrate"]
+
+[tasks.dev]
+description = "Run the app locally (Vite + Workers runtime)"
+run = "npx vite dev"
+
+[tasks."db:migrate"]
+description = "Apply D1 migrations locally"
+run = "npx wrangler d1 migrations apply DB --local"
+
+[tasks."db:migrate:remote"]
+description = "Apply D1 migrations to the deployed database"
+run = "npx wrangler d1 migrations apply DB --remote"
+
+[tasks.typecheck]
+description = "Type-check worker and client"
+run = "npx tsc --noEmit"
+
+[tasks.build]
+description = "Build client assets and worker"
+run = ["npx vite build", "rm -rf src/client/.wrangler"]
+
+[tasks.deploy]
+description = "Build and deploy to Cloudflare"
+depends = ["build"]
+run = "npx wrangler deploy --config dist/passkey_refresh_demo/wrangler.json"
+
+[tasks."cron:test"]
+description = "Trigger the daily cleanup cron against the local dev server (run `mise run dev` first)"
+run = "curl -fsS 'http://localhost:5173/cdn-cgi/handler/scheduled?cron=0+3+*+*+*' && echo ' cleanup triggered'"

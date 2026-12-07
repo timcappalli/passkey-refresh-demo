@@ -1,0 +1,238 @@
+import {
+  type AuthenticationResponseJSON,
+  type PublicKeyCredentialCreationOptionsJSON,
+  type PublicKeyCredentialRequestOptionsJSON,
+  WebAuthnAbortService,
+  WebAuthnError,
+  browserSupportsWebAuthn,
+  browserSupportsWebAuthnAutofill,
+  sendSignal,
+  startAuthentication,
+  startRegistration,
+} from '@simplewebauthn/browser';
+import { ApiError, api, noTestAfterCreate } from './api';
+import { passkeyIcon, refreshIcon, testOffIcon, testOnIcon } from './icons';
+
+type Next = { next: 'account' | 'signin' | 'refresh' };
+type SignInMode = 'default' | 'created' | 'refreshed';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const views = { signin: $('view-signin'), refresh: $('view-refresh') };
+const signinTitle = $('signin-title');
+const signinLede = $('signin-lede');
+const signinNotice = $('signin-notice');
+const signinButton = $<HTMLButtonElement>('signin-button');
+const createPanel = $('create-panel');
+const authGrid = $('auth-grid');
+const startOver = $<HTMLButtonElement>('start-over');
+const createNotice = $('create-notice');
+const createButton = $<HTMLButtonElement>('create-button');
+const refreshNotice = $('refresh-notice');
+const refreshStart = $<HTMLButtonElement>('refresh-start');
+const toggle = $<HTMLButtonElement>('no-test-toggle');
+
+document.querySelectorAll<HTMLElement>('[data-icon="passkey"]').forEach((el) => (el.outerHTML = passkeyIcon));
+document.querySelectorAll<HTMLElement>('[data-icon="refresh"]').forEach((el) => (el.innerHTML = refreshIcon));
+
+// ---------- helpers ----------
+
+function showNotice(el: HTMLElement, message: string, kind: 'error' | 'ok' = 'error') {
+  el.textContent = message;
+  el.className = `notice notice--${kind}`;
+  el.hidden = false;
+}
+
+function hideNotice(el: HTMLElement) {
+  el.hidden = true;
+  el.textContent = '';
+}
+
+function busy(button: HTMLButtonElement, on: boolean) {
+  button.disabled = on;
+  button.setAttribute('aria-busy', String(on));
+}
+
+function isCancel(err: unknown) {
+  const name = (err as Error)?.name;
+  return name === 'AbortError' || name === 'NotAllowedError' || (err instanceof WebAuthnError && err.code === 'ERROR_CEREMONY_ABORTED');
+}
+
+function friendlyError(err: unknown, fallback: string) {
+  if (err instanceof ApiError) return err.message;
+  if (err instanceof WebAuthnError && err.code === 'ERROR_AUTHENTICATOR_NO_SUPPORTED_PUBKEYCREDPARAMS_ALG') {
+    return 'Your passkey provider doesn’t support the required algorithm yet.';
+  }
+  if ((err as Error)?.name === 'NotAllowedError') return 'The request was cancelled or timed out.';
+  return fallback;
+}
+
+// ---------- views ----------
+
+function showView(name: keyof typeof views) {
+  for (const [key, el] of Object.entries(views)) el.hidden = key !== name;
+}
+
+function showSignIn(mode: SignInMode) {
+  WebAuthnAbortService.cancelCeremony();
+  showView('signin');
+  hideNotice(signinNotice);
+  const focused = mode !== 'default';
+  createPanel.hidden = focused;
+  authGrid.classList.toggle('single', focused);
+  startOver.hidden = !focused;
+
+  if (mode === 'created') {
+    signinTitle.textContent = 'Sign in with your new passkey';
+    signinLede.textContent = 'Your account is ready. Sign in once to make sure your passkey works.';
+  } else if (mode === 'refreshed') {
+    signinTitle.textContent = 'Use your new passkey';
+    signinLede.textContent = 'Your passkey has been refreshed. Sign in with it to continue.';
+  } else {
+    signinTitle.textContent = 'Sign in';
+    signinLede.textContent = 'Welcome back. Use the passkey saved on your device or password manager.';
+  }
+  document.title = `${signinTitle.textContent} · Juniper & Co.`;
+  void startConditionalSignIn();
+}
+
+function showRefresh() {
+  WebAuthnAbortService.cancelCeremony();
+  hideNotice(refreshNotice);
+  showView('refresh');
+  document.title = 'Refresh your passkey · Juniper & Co.';
+  refreshStart.focus();
+}
+
+// ---------- sign in ----------
+
+async function finishSignIn(response: AuthenticationResponseJSON) {
+  try {
+    const { next } = await api<Next>('/api/auth/verify', { body: { response } });
+    if (next === 'refresh') return showRefresh();
+    location.assign('/account');
+  } catch (err) {
+    if (err instanceof ApiError && err.body.unknownCredential) {
+      // Tell the passkey provider this credential is no longer accepted so it can hide it.
+      sendSignal({
+        signalName: 'unknownCredential',
+        rpID: String(err.body.rpId),
+        credentialID: String(err.body.credentialId),
+      }).catch(() => {});
+    }
+    showNotice(signinNotice, friendlyError(err, 'Sign-in failed. Please try again.'));
+    void startConditionalSignIn();
+  }
+}
+
+/** Passkey autofill on the email field (conditional mediation). */
+async function startConditionalSignIn() {
+  if (!(await browserSupportsWebAuthnAutofill())) return;
+  try {
+    const optionsJSON = await api<PublicKeyCredentialRequestOptionsJSON>('/api/auth/options', { body: {} });
+    const response = await startAuthentication({ optionsJSON, useBrowserAutofill: true });
+    await finishSignIn(response);
+  } catch (err) {
+    if (!isCancel(err)) console.warn('Conditional sign-in ended', err);
+  }
+}
+
+$('signin-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  hideNotice(signinNotice);
+  busy(signinButton, true);
+  try {
+    const optionsJSON = await api<PublicKeyCredentialRequestOptionsJSON>('/api/auth/options', { body: {} });
+    const response = await startAuthentication({ optionsJSON });
+    await finishSignIn(response);
+  } catch (err) {
+    if (!isCancel(err)) showNotice(signinNotice, friendlyError(err, 'Sign-in failed. Please try again.'));
+    void startConditionalSignIn();
+  } finally {
+    busy(signinButton, false);
+  }
+});
+
+startOver.addEventListener('click', () => showSignIn('default'));
+
+// ---------- create account ----------
+
+$('create-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  hideNotice(createNotice);
+  const form = e.currentTarget as HTMLFormElement;
+  const name = (form.elements.namedItem('name') as HTMLInputElement).value.trim();
+  const email = (form.elements.namedItem('email') as HTMLInputElement).value.trim();
+  if (!name) return showNotice(createNotice, 'Please enter your name.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showNotice(createNotice, 'Please enter a valid email address.');
+
+  busy(createButton, true);
+  try {
+    const optionsJSON = await api<PublicKeyCredentialCreationOptionsJSON>('/api/register/options', { body: { name, email } });
+    const response = await startRegistration({ optionsJSON });
+    const { next } = await api<Next>('/api/register/verify', {
+      body: { response, noTestAfterCreate: noTestAfterCreate.get() },
+    });
+    form.reset();
+    if (next === 'account') return location.assign('/account');
+    showSignIn('created');
+  } catch (err) {
+    if (!isCancel(err)) showNotice(createNotice, friendlyError(err, 'We couldn’t create your account. Please try again.'));
+    void startConditionalSignIn();
+  } finally {
+    busy(createButton, false);
+  }
+});
+
+// ---------- refresh ----------
+
+refreshStart.addEventListener('click', async () => {
+  hideNotice(refreshNotice);
+  busy(refreshStart, true);
+  try {
+    const optionsJSON = await api<PublicKeyCredentialCreationOptionsJSON>('/api/refresh/options', { body: {} });
+    const response = await startRegistration({ optionsJSON });
+    const { next } = await api<Next>('/api/refresh/verify', {
+      body: { response, noTestAfterCreate: noTestAfterCreate.get() },
+    });
+    if (next === 'account') return location.assign('/account');
+    showSignIn('refreshed');
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      showSignIn('default');
+      return showNotice(signinNotice, err.message);
+    }
+    if (!isCancel(err)) showNotice(refreshNotice, friendlyError(err, 'We couldn’t refresh your passkey. Please try again.'));
+  } finally {
+    busy(refreshStart, false);
+  }
+});
+
+$('refresh-cancel').addEventListener('click', () => showSignIn('default'));
+
+// ---------- noTestAfterCreate toggle ----------
+
+function renderToggle() {
+  const on = noTestAfterCreate.get();
+  toggle.innerHTML = on ? testOffIcon : testOnIcon;
+  toggle.setAttribute('aria-pressed', String(on));
+  const label = on
+    ? 'Skip sign-in test after creating a passkey (on)'
+    : 'Test sign-in after creating a passkey (skip is off)';
+  toggle.title = label;
+  toggle.setAttribute('aria-label', label);
+}
+
+toggle.addEventListener('click', () => {
+  noTestAfterCreate.set(!noTestAfterCreate.get());
+  renderToggle();
+});
+
+// ---------- boot ----------
+
+renderToggle();
+if (!browserSupportsWebAuthn()) {
+  showNotice(signinNotice, 'This browser doesn’t support passkeys.');
+} else {
+  showSignIn('default');
+}
