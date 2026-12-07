@@ -109,7 +109,7 @@ function showRefresh() {
   WebAuthnAbortService.cancelCeremony();
   hideNotice(refreshNotice);
   showView('refresh');
-  document.title = 'Refresh your passkey · Juniper & Co.';
+  document.title = 'Time for a quick passkey refresh · Juniper & Co.';
   refreshStart.focus();
 }
 
@@ -217,8 +217,6 @@ refreshStart.addEventListener('click', async () => {
     busy(refreshStart, false);
   }
 });
-
-$('refresh-cancel').addEventListener('click', () => showSignIn('default'));
 
 // ---------- noTestAfterCreate toggle ----------
 
