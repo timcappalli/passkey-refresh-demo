@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Sign in · Juniper &amp; Co.</title>
+  <title>Juniper &amp; Co.</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./styles.css" />
   <script type="module" src="./login.ts"></script>
@@ -24,19 +24,45 @@
         <a href="/shop?c=new">New</a><a href="/shop?c=home">Home</a><a href="/shop?c=garden">Garden</a><a href="/shop?c=kitchen">Kitchen</a><a href="/shop?c=gifts">Gifts</a><a href="/shop?c=sale">Sale</a>
       </nav>
       <div class="site-header__tools">
-
+        <a class="header-user" id="header-user" href="/account" hidden></a>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" role="img" aria-label="Search"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" stroke-linecap="round" /></svg>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" role="img" aria-label="Bag"><path d="M5 8h14l-1 12H6z" stroke-linejoin="round" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>
       </div>
     </div>
   </header>
   <main>
-    <!-- Sign in + create account -->
+    <!-- Home page, with sign in + create account alongside when signed out -->
     <section id="view-signin">
-      <p class="page-kicker">Your account</p>
-      <div class="auth-grid" id="auth-grid">
+      <div class="home" id="home">
+      <div class="home__main" id="home-main">
+        <div class="hero">
+          <p class="page-kicker">The winter edit</p>
+          <h1>Made for slow mornings</h1>
+          <p>Soft linens, warm stoneware and a few good things for the garden shed. New pieces arrive every week.</p>
+          <a class="btn btn--primary" href="/shop?c=new">Shop new arrivals</a>
+        </div>
+
+        <h2 class="section-title">Shop by department</h2>
+        <ul class="departments">
+          <li><a class="department" href="/shop?c=home"><span class="product__image" style="--h: 30"></span><span>Home</span></a></li>
+          <li><a class="department" href="/shop?c=garden"><span class="product__image" style="--h: 110"></span><span>Garden</span></a></li>
+          <li><a class="department" href="/shop?c=kitchen"><span class="product__image" style="--h: 15"></span><span>Kitchen</span></a></li>
+          <li><a class="department" href="/shop?c=gifts"><span class="product__image" style="--h: 340"></span><span>Gifts</span></a></li>
+        </ul>
+
+        <h2 class="section-title">Customer favorites <a href="/shop?c=new">See all</a></h2>
+        <ul class="products">
+          <li class="product"><div class="product__image" style="--h: 150" aria-hidden="true"></div><div class="product__name">Washed linen throw</div><div class="product__price">$68</div></li>
+          <li class="product"><div class="product__image" style="--h: 15" aria-hidden="true"></div><div class="product__name">Enameled Dutch oven</div><div class="product__price">$165</div></li>
+          <li class="product"><div class="product__image" style="--h: 110" aria-hidden="true"></div><div class="product__name">Terracotta planter, large</div><div class="product__price">$44</div></li>
+          <li class="product"><div class="product__image" style="--h: 0" aria-hidden="true"></div><div class="product__name">Copper saucepan</div><div class="product__price"><s>$149</s> <span class="is-sale">$99</span></div></li>
+        </ul>
+      </div>
+
+      <aside class="home__auth" id="home-auth" aria-label="Your account">
+      <div class="auth-grid stacked" id="auth-grid">
         <div class="panel">
-          <h1 id="signin-title">Sign in</h1>
+          <h2 id="signin-title">Sign in</h2>
           <p class="lede" id="signin-lede">Welcome back. Use the passkey saved on your device or password manager.</p>
           <div class="notice" id="signin-notice" role="status" hidden></div>
           <form id="signin-form" novalidate>
@@ -76,6 +102,8 @@
           </form>
           <p class="fine-print">We'll ask your device to save a passkey for this account.</p>
         </div>
+      </div>
+      </aside>
       </div>
     </section>
 

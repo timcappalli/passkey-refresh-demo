@@ -25,6 +25,10 @@ const signinButton = $<HTMLButtonElement>('signin-button');
 const signinEmail = $<HTMLInputElement>('signin-email');
 const createPanel = $('create-panel');
 const authGrid = $('auth-grid');
+const home = $('home');
+const homeMain = $('home-main');
+const homeAuth = $('home-auth');
+const headerUser = $<HTMLAnchorElement>('header-user');
 const startOver = $<HTMLButtonElement>('start-over');
 const createNotice = $('create-notice');
 const createButton = $<HTMLButtonElement>('create-button');
@@ -88,9 +92,15 @@ function showSignIn(mode: SignInMode, email?: string) {
   signinEmail.autocomplete = knownEmail ? 'username' : 'username webauthn';
   showView('signin');
   hideNotice(signinNotice);
+  // The home page sits beside sign in and create account. After creating an account or refreshing a
+  // passkey, it gives way to a single, centered sign-in panel.
   const focused = mode !== 'default';
+  homeMain.hidden = focused;
+  homeAuth.hidden = false;
+  home.classList.toggle('is-full', focused);
   createPanel.hidden = focused;
   authGrid.classList.toggle('single', focused);
+  authGrid.classList.toggle('stacked', !focused);
   startOver.hidden = !focused;
 
   if (mode === 'created') {
@@ -103,7 +113,7 @@ function showSignIn(mode: SignInMode, email?: string) {
     signinTitle.textContent = 'Sign in';
     signinLede.textContent = 'Welcome back. Use the passkey saved on your device or password manager.';
   }
-  document.title = `${signinTitle.textContent} · Juniper & Co.`;
+  document.title = focused ? `${signinTitle.textContent} · Juniper & Co.` : 'Juniper & Co.';
   if (knownEmail) signinButton.focus();
   else void startConditionalSignIn();
 }
@@ -241,9 +251,24 @@ toggle.addEventListener('click', () => {
 
 // ---------- boot ----------
 
-renderToggle();
-if (!browserSupportsWebAuthn()) {
-  showNotice(signinNotice, 'This browser doesn’t support passkeys.');
-} else {
-  showSignIn('default');
+/** Signed in: just the home page, with the header linking to My account. */
+function showSignedInHome(email: string) {
+  showView('signin');
+  homeAuth.hidden = true;
+  home.classList.add('is-full');
+  headerUser.textContent = email;
+  headerUser.hidden = false;
 }
+
+async function boot() {
+  renderToggle();
+  const me = await api<{ user: { email: string } }>('/api/me').catch(() => null);
+  if (me) return showSignedInHome(me.user.email);
+  if (!browserSupportsWebAuthn()) {
+    showNotice(signinNotice, 'This browser doesn’t support passkeys.');
+  } else {
+    showSignIn('default');
+  }
+}
+
+void boot();
