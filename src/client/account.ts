@@ -64,21 +64,36 @@ function render() {
   $('d-since').textContent = dateOnly.format(user.createdAt);
   $('d-id').textContent = user.id;
 
-  const enabledCount = passkeys.filter((p) => p.status === 'enabled').length;
+  const active = passkeys.filter((p) => p.status === 'enabled');
+  const inactive = passkeys.filter((p) => p.status === 'disabled');
 
   if (!passkeys.length) {
-    list.innerHTML = '<li class="empty">No passkeys yet.</li>';
+    list.innerHTML = '<ul class="passkeys"><li class="empty">No passkeys yet.</li></ul>';
     return;
   }
 
-  list.innerHTML = passkeys
-    .map((p) => {
-      const onlyOne = p.status === 'enabled' && enabledCount <= 1;
-      const meta = [
-        `<span>Created ${dateTime.format(p.createdAt)}</span>`,
-        `<span>${p.lastUsedAt ? `Last used ${dateTime.format(p.lastUsedAt)}` : 'Never used'}</span>`,
-      ].join('');
-      return `
+  // Keep the inactive section open across re-renders (e.g. after deleting one of them).
+  const inactiveOpen = list.querySelector<HTMLDetailsElement>('.inactive-passkeys')?.open ?? false;
+  const item = (p: Passkey) => passkeyItem(p, p.status === 'enabled' && active.length <= 1);
+
+  list.innerHTML = `
+    <ul class="passkeys">${active.length ? active.map(item).join('') : '<li class="empty">No active passkeys.</li>'}</ul>
+    ${
+      inactive.length
+        ? `<details class="inactive-passkeys"${inactiveOpen ? ' open' : ''}>
+            <summary>Inactive passkeys <span class="count">${inactive.length}</span></summary>
+            <ul class="passkeys">${inactive.map(item).join('')}</ul>
+          </details>`
+        : ''
+    }`;
+}
+
+function passkeyItem(p: Passkey, onlyOne: boolean) {
+  const meta = [
+    `<span>Created ${dateTime.format(p.createdAt)}</span>`,
+    `<span>${p.lastUsedAt ? `Last used ${dateTime.format(p.lastUsedAt)}` : 'Never used'}</span>`,
+  ].join('');
+  return `
       <li class="passkey${p.status === 'disabled' ? ' is-disabled' : ''}" data-id="${escapeHtml(p.id)}">
         <div class="passkey__icon">${providerIcon(p)}</div>
         <div>
@@ -100,8 +115,6 @@ function render() {
             ${onlyOne ? 'disabled title="You can’t delete your only passkey"' : ''}>Delete</button>
         </div>
       </li>`;
-    })
-    .join('');
 }
 
 async function load() {

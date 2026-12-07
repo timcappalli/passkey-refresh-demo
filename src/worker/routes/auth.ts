@@ -1,18 +1,44 @@
 import { Hono } from 'hono';
-import { type AuthenticationResponseJSON, generateAuthenticationOptions } from '@simplewebauthn/server';
+import {
+  type AuthenticationResponseJSON,
+  type AuthenticatorTransport,
+  generateAuthenticationOptions,
+} from '@simplewebauthn/server';
 import { ALG, type AppEnv, now, rp } from '../lib/env';
 import { consumeCeremony, startCeremony } from '../lib/ceremony';
 import { mintSession } from '../lib/session';
-import { getPasskey, parseTransports, verifyAssertion } from '../lib/webauthn';
+import { type PasskeyRow, getPasskey, parseTransports, verifyAssertion } from '../lib/webauthn';
 
 export type RefreshPayload = { userId: string; oldCredentialId: string; transports: string[] };
 
 export const auth = new Hono<AppEnv>();
 
-/** Discoverable-credential request options (used by both autofill and the button). */
+/**
+ * Request options. With no email these are discoverable-credential options (autofill and the
+ * button). With an email (prefilled after a passkey refresh), the user's enabled passkeys go in
+ * `allowCredentials` so the browser can go straight to the right credential.
+ */
 auth.post('/options', async (c) => {
+  const body = await c.req.json<{ email?: string }>().catch(() => ({}) as { email?: string });
+  const email = body.email?.trim().toLowerCase();
+
+  let allowCredentials: { id: string; transports: AuthenticatorTransport[] }[] | undefined;
+  if (email) {
+    const { results } = await c.env.DB.prepare(
+      `SELECT p.id, p.transports FROM passkeys p JOIN users u ON u.id = p.user_id
+       WHERE u.email = ? AND p.status = 'enabled' ORDER BY p.created_at DESC`,
+    )
+      .bind(email)
+      .all<Pick<PasskeyRow, 'id' | 'transports'>>();
+    // Unknown email: fall back to discoverable options rather than an empty allowlist.
+    if (results.length) {
+      allowCredentials = results.map((p) => ({ id: p.id, transports: parseTransports(p) as AuthenticatorTransport[] }));
+    }
+  }
+
   const options = await generateAuthenticationOptions({
     rpID: rp(c.env).rpID,
+    allowCredentials,
     userVerification: 'preferred',
     timeout: 5 * 60_000,
   });

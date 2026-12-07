@@ -94,5 +94,8 @@ refresh.post('/verify', async (c) => {
     await mintSession(c, userId);
     return c.json({ next: 'account' });
   }
-  return c.json({ next: 'signin' });
+  // The browser already knows who this is: return the email so the sign-in step can be prefilled
+  // and use an allowlist instead of the account picker.
+  const user = await c.env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(userId).first<{ email: string }>();
+  return c.json({ next: 'signin', email: user?.email });
 });

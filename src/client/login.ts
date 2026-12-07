@@ -13,7 +13,7 @@ import {
 import { ApiError, api, noTestAfterCreate } from './api';
 import { passkeyIcon, refreshIcon, testOffIcon, testOnIcon } from './icons';
 
-type Next = { next: 'account' | 'signin' | 'refresh' };
+type Next = { next: 'account' | 'signin' | 'refresh'; email?: string };
 type SignInMode = 'default' | 'created' | 'refreshed';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -23,6 +23,7 @@ const signinTitle = $('signin-title');
 const signinLede = $('signin-lede');
 const signinNotice = $('signin-notice');
 const signinButton = $<HTMLButtonElement>('signin-button');
+const signinEmail = $<HTMLInputElement>('signin-email');
 const createPanel = $('create-panel');
 const authGrid = $('auth-grid');
 const startOver = $<HTMLButtonElement>('start-over');
@@ -73,8 +74,16 @@ function showView(name: keyof typeof views) {
   for (const [key, el] of Object.entries(views)) el.hidden = key !== name;
 }
 
-function showSignIn(mode: SignInMode) {
+/** Email the sign-in step is locked to (after a refresh), used to build an allowlist. */
+let knownEmail: string | null = null;
+
+function showSignIn(mode: SignInMode, email?: string) {
   WebAuthnAbortService.cancelCeremony();
+  knownEmail = mode === 'refreshed' && email ? email : null;
+  signinEmail.value = knownEmail ?? '';
+  signinEmail.readOnly = !!knownEmail;
+  // A prefilled username uses an allowlist via the button; passkey autofill only for an empty field.
+  signinEmail.autocomplete = knownEmail ? 'username' : 'username webauthn';
   showView('signin');
   hideNotice(signinNotice);
   const focused = mode !== 'default';
@@ -93,7 +102,8 @@ function showSignIn(mode: SignInMode) {
     signinLede.textContent = 'Welcome back. Use the passkey saved on your device or password manager.';
   }
   document.title = `${signinTitle.textContent} · Juniper & Co.`;
-  void startConditionalSignIn();
+  if (knownEmail) signinButton.focus();
+  else void startConditionalSignIn();
 }
 
 function showRefresh() {
@@ -127,7 +137,7 @@ async function finishSignIn(response: AuthenticationResponseJSON) {
 
 /** Passkey autofill on the email field (conditional mediation). */
 async function startConditionalSignIn() {
-  if (!(await browserSupportsWebAuthnAutofill())) return;
+  if (knownEmail || !(await browserSupportsWebAuthnAutofill())) return;
   try {
     const optionsJSON = await api<PublicKeyCredentialRequestOptionsJSON>('/api/auth/options', { body: {} });
     const response = await startAuthentication({ optionsJSON, useBrowserAutofill: true });
@@ -142,7 +152,8 @@ $('signin-form').addEventListener('submit', async (e) => {
   hideNotice(signinNotice);
   busy(signinButton, true);
   try {
-    const optionsJSON = await api<PublicKeyCredentialRequestOptionsJSON>('/api/auth/options', { body: {} });
+    const body = knownEmail ? { email: knownEmail } : {};
+    const optionsJSON = await api<PublicKeyCredentialRequestOptionsJSON>('/api/auth/options', { body });
     const response = await startAuthentication({ optionsJSON });
     await finishSignIn(response);
   } catch (err) {
@@ -192,11 +203,11 @@ refreshStart.addEventListener('click', async () => {
   try {
     const optionsJSON = await api<PublicKeyCredentialCreationOptionsJSON>('/api/refresh/options', { body: {} });
     const response = await startRegistration({ optionsJSON });
-    const { next } = await api<Next>('/api/refresh/verify', {
+    const { next, email } = await api<Next>('/api/refresh/verify', {
       body: { response, noTestAfterCreate: noTestAfterCreate.get() },
     });
     if (next === 'account') return location.assign('/account');
-    showSignIn('refreshed');
+    showSignIn('refreshed', email);
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
       showSignIn('default');
