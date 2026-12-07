@@ -5,9 +5,10 @@ import {
   generateAuthenticationOptions,
 } from '@simplewebauthn/server';
 import { ALG, type AppEnv, now, rp } from '../lib/env';
-import { consumeCeremony, startCeremony } from '../lib/ceremony';
+import { consumeCeremony, getCeremony, startCeremony } from '../lib/ceremony';
 import { mintSession } from '../lib/session';
 import { type PasskeyRow, getPasskey, parseTransports, verifyAssertion } from '../lib/webauthn';
+import type { PostCreatePayload } from './register';
 
 export type RefreshPayload = { userId: string; oldCredentialId: string; transports: string[] };
 
@@ -47,7 +48,7 @@ auth.post('/options', async (c) => {
 });
 
 auth.post('/verify', async (c) => {
-  const { response } = await c.req.json<{ response: AuthenticationResponseJSON }>();
+  const { response, postCreate } = await c.req.json<{ response: AuthenticationResponseJSON; postCreate?: boolean }>();
   const ceremony = await consumeCeremony(c, 'auth');
   if (!ceremony?.challenge) return c.json({ error: 'This sign-in attempt expired. Please try again.' }, 400);
 
@@ -83,7 +84,16 @@ auth.post('/verify', async (c) => {
     .bind(verification.authenticationInfo.newCounter, now(), passkey.id)
     .run();
 
-  if (passkey.alg === ALG.ES256) {
+  // The test sign-in right after account creation skips the refresh, but only when this browser
+  // just created this exact credential. Signing in from the main page always gets the refresh.
+  let justCreated = false;
+  if (postCreate) {
+    const pc = await getCeremony<PostCreatePayload>(c, 'postcreate');
+    justCreated = pc?.payload.credentialId === passkey.id;
+    if (justCreated) await consumeCeremony(c, 'postcreate');
+  }
+
+  if (passkey.alg === ALG.ES256 && !justCreated) {
     // Legacy algorithm: no session yet. Hand the user to the "Refresh your passkey" interstitial.
     await startCeremony<RefreshPayload>(c, 'refresh', {
       userId: passkey.user_id,

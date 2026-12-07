@@ -72,7 +72,7 @@ function render() {
     return;
   }
 
-  // Keep the inactive section open across re-renders (e.g. after deleting one of them).
+  // Keep the inactive section open across re-renders.
   const inactiveOpen = list.querySelector<HTMLDetailsElement>('.inactive-passkeys')?.open ?? false;
   const item = (p: Passkey) => passkeyItem(p, p.status === 'enabled' && active.length <= 1);
 
@@ -109,11 +109,15 @@ function passkeyItem(p: Passkey, onlyOne: boolean) {
           </div>
           <div class="passkey__meta">${meta}</div>
         </div>
-        <div class="passkey__actions">
+        ${
+          p.status === 'enabled'
+            ? `<div class="passkey__actions">
           <button class="btn btn--ghost btn--sm" type="button" data-action="test">Test</button>
           <button class="btn btn--ghost btn--sm" type="button" data-action="delete"
             ${onlyOne ? 'disabled title="You can’t delete your only passkey"' : ''}>Delete</button>
-        </div>
+        </div>`
+            : ''
+        }
       </li>`;
 }
 

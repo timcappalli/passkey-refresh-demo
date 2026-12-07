@@ -1,7 +1,7 @@
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { type Ctx, isHttps, now, randomId } from './env';
 
-export type CeremonyKind = 'register' | 'auth' | 'refresh' | 'test';
+export type CeremonyKind = 'register' | 'auth' | 'refresh' | 'test' | 'postcreate';
 
 export type Ceremony<P = Record<string, unknown>> = {
   id: string;
@@ -19,6 +19,7 @@ const TTL: Record<CeremonyKind, number> = {
   auth: 10 * 60_000, // conditional UI requests can sit for a while
   refresh: 10 * 60_000,
   test: 5 * 60_000,
+  postcreate: 10 * 60_000,
 };
 
 /** Start (or replace) a ceremony of the given kind and bind it to this browser with a cookie. */

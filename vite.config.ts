@@ -25,6 +25,7 @@ export default defineConfig({
           input: {
             index: resolve(root, 'index.html'),
             account: resolve(root, 'account.html'),
+            shop: resolve(root, 'shop.html'),
           },
         },
       },

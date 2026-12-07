@@ -12,6 +12,7 @@ import { insertPasskeyStmt } from '../lib/passkeys';
 import { withoutAttestation } from '../lib/webauthn';
 
 type RegisterPayload = { userId: string; name: string; email: string };
+export type PostCreatePayload = { credentialId: string };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -85,6 +86,12 @@ register.post('/verify', async (c) => {
     await mintSession(c, userId);
     return c.json({ next: 'account' });
   }
+  // Remember the new credential for this browser so the test sign-in that follows doesn't
+  // immediately send the user into the refresh flow. A sign-in from the main page still does.
+  await startCeremony<PostCreatePayload>(c, 'postcreate', {
+    userId,
+    payload: { credentialId: verification.registrationInfo.credential.id },
+  });
   // Return the email so the sign-in step can be prefilled and use an allowlist instead of the
   // account picker.
   return c.json({ next: 'signin', email });

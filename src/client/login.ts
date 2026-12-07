@@ -75,9 +75,12 @@ function showView(name: keyof typeof views) {
 
 /** Email the sign-in step is locked to (after account creation or a refresh), used to build an allowlist. */
 let knownEmail: string | null = null;
+/** Which sign-in screen is showing. Only the post-create test sign-in skips the passkey refresh. */
+let signInMode: SignInMode = 'default';
 
 function showSignIn(mode: SignInMode, email?: string) {
   WebAuthnAbortService.cancelCeremony();
+  signInMode = mode;
   knownEmail = mode !== 'default' && email ? email : null;
   signinEmail.value = knownEmail ?? '';
   signinEmail.readOnly = !!knownEmail;
@@ -115,9 +118,9 @@ function showRefresh() {
 
 // ---------- sign in ----------
 
-async function finishSignIn(response: AuthenticationResponseJSON) {
+async function finishSignIn(response: AuthenticationResponseJSON, postCreate = false) {
   try {
-    const { next } = await api<Next>('/api/auth/verify', { body: { response } });
+    const { next } = await api<Next>('/api/auth/verify', { body: { response, postCreate } });
     if (next === 'refresh') return showRefresh();
     location.assign('/account');
   } catch (err) {
@@ -154,7 +157,7 @@ $('signin-form').addEventListener('submit', async (e) => {
     const body = knownEmail ? { email: knownEmail } : {};
     const optionsJSON = await api<PublicKeyCredentialRequestOptionsJSON>('/api/auth/options', { body });
     const response = await startAuthentication({ optionsJSON });
-    await finishSignIn(response);
+    await finishSignIn(response, signInMode === 'created');
   } catch (err) {
     if (!isCancel(err)) showNotice(signinNotice, friendlyError(err, 'Sign-in failed. Please try again.'));
     void startConditionalSignIn();

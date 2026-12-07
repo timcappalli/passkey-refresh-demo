@@ -40,7 +40,7 @@ CREATE TABLE meta (
 -- In-flight WebAuthn ceremonies (challenge + context), referenced by a short-lived cookie.
 CREATE TABLE ceremonies (
   id          TEXT PRIMARY KEY,
-  kind        TEXT NOT NULL,                -- register | auth | refresh | test
+  kind        TEXT NOT NULL,                -- register | auth | refresh | test | postcreate
   challenge   TEXT,
   user_id     TEXT,
   payload     TEXT NOT NULL DEFAULT '{}',
