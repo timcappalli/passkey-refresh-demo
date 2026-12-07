@@ -4,8 +4,6 @@ import {
   type PublicKeyCredentialHint,
   type RegistrationResponseJSON,
   type VerifiedAuthenticationResponse,
-  PQCNotSupportedError,
-  SettingsService,
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
 import {
@@ -16,19 +14,6 @@ import {
   isoCBOR,
 } from '@simplewebauthn/server/helpers';
 import { type Env, rp } from './env';
-import { verifyMLDSAAuthentication } from './mldsa';
-
-/**
- * Workers' WebCrypto doesn't implement ML-DSA yet, so SimpleWebAuthn would refuse ML-DSA passkeys
- * at registration. We verify ML-DSA assertions ourselves with @noble/post-quantum (see
- * `verifyAssertion`), so report PQC as supported. Attestation statements are dropped before
- * registration verification (see `withoutAttestation`), so no ML-DSA attestation signature needs
- * WebCrypto. If the runtime gains native ML-DSA support, the native check passes and SimpleWebAuthn
- * verifies everything itself.
- */
-if (!SettingsService.runtimeSupportsPQC()) {
-  SettingsService.runtimeSupportsPQC = () => true;
-}
 
 /**
  * Registrations request `attestation: 'direct'` only so that browsers keep the real AAGUID: with
@@ -94,8 +79,8 @@ export function coseAlg(publicKey: Uint8Array<ArrayBuffer>): number {
 }
 
 /**
- * Verify an assertion against a stored passkey. Falls back to a pure-JS ML-DSA verifier when the
- * runtime's WebCrypto doesn't support ML-DSA.
+ * Verify an assertion against a stored passkey. ML-DSA signatures are verified by WebCrypto, which
+ * needs the `webcrypto_modern_algorithms` compatibility flag.
  */
 export async function verifyAssertion(
   env: Env,
@@ -110,20 +95,14 @@ export async function verifyAssertion(
     counter: passkey.counter,
     transports: parseTransports(passkey) as AuthenticatorTransport[],
   };
-  try {
-    return await verifyAuthenticationResponse({
-      response,
-      expectedChallenge,
-      expectedOrigin: origins,
-      expectedRPID: rpID,
-      credential,
-      requireUserVerification: false,
-    });
-  } catch (err) {
-    if (!(err instanceof PQCNotSupportedError)) throw err;
-    console.log(`WebCrypto lacks ML-DSA; verifying alg ${passkey.alg} with @noble/post-quantum`);
-    return verifyMLDSAAuthentication({ response, expectedChallenge, expectedOrigin: origins, expectedRPID: rpID, credential });
-  }
+  return verifyAuthenticationResponse({
+    response,
+    expectedChallenge,
+    expectedOrigin: origins,
+    expectedRPID: rpID,
+    credential,
+    requireUserVerification: false,
+  });
 }
 
 /** Map the transports of the credential used to sign in onto WebAuthn `hints`. */

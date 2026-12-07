@@ -9,7 +9,6 @@ The demo is dressed as a fictional retailer, "Juniper & Co."
 - Cloudflare Worker running [Hono](https://hono.dev) for `/api/*`, with static assets for the pages
 - D1 for users, passkeys, sessions, in-flight ceremonies and the cached AAGUID list
 - [SimpleWebAuthn](https://simplewebauthn.dev) on both the client and the server
-- [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum) to verify ML-DSA signatures, because Workers' WebCrypto doesn't implement ML-DSA yet
 - Vite with `@cloudflare/vite-plugin`, plus vanilla TypeScript on the client
 - [mise](https://mise.jdx.dev) to install tools and run tasks
 
@@ -60,4 +59,4 @@ mise run dev          # http://localhost:5173
 
 - **AAGUID cache:** the list from [passkey-authenticator-aaguids](https://github.com/passkeydeveloper/passkey-authenticator-aaguids) is downloaded into D1 on the first API request. It's downloaded again only when a new passkey's AAGUID isn't in it or in the custom list. If the AAGUID is still missing after that, the passkey is stored with the all-zero AAGUID and shown as "Passkey location unknown".
 - **Custom AAGUIDs:** add AAGUIDs that aren't in the community list to `src/worker/data/custom_aaguids.json`, keyed by lowercase AAGUID. `name` is required; `icon_light` and `icon_dark` are optional. The community list takes precedence, and the custom list is bundled with the worker, so edits take effect on the next build or dev reload.
-- **ML-DSA on Workers:** WebCrypto in Workers doesn't support ML-DSA yet, so `src/worker/lib/webauthn.ts` reports PQC support to SimpleWebAuthn, and `src/worker/lib/mldsa.ts` verifies ML-DSA assertions with noble. Registrations use `attestation: 'none'`, so no ML-DSA attestation signature has to be checked. If Workers gains native ML-DSA, SimpleWebAuthn's own path is used automatically.
+- **ML-DSA on Workers:** the `webcrypto_modern_algorithms` compatibility flag in `wrangler.jsonc` turns on ML-DSA in Workers' WebCrypto, which SimpleWebAuthn uses to verify ML-DSA passkeys. Without it, ML-DSA registrations and sign-ins fail with `PQCNotSupportedError`.

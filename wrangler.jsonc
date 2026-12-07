@@ -3,7 +3,8 @@
   "name": "passkey-refresh-demo",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
+  // webcrypto_modern_algorithms enables native ML-DSA in WebCrypto, which SimpleWebAuthn uses to verify PQC passkeys.
+  "compatibility_flags": ["nodejs_compat", "webcrypto_modern_algorithms"],
   "assets": {
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
