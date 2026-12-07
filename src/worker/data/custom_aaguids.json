@@ -1,0 +1,6 @@
+{
+  "$comment": "Custom AAGUIDs not in passkey-authenticator-aaguids. Key: lowercase AAGUID. 'name' is required; 'icon_light' and 'icon_dark' (data: or https: URLs) are optional. Used only when the AAGUID isn't in the community list.",
+  "2165deef-e5a8-4efa-9fe7-fea9ddb2d227": {
+    "name": "YubiKey6:Alpha8"
+  }
+}

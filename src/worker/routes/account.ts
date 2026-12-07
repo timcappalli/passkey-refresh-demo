@@ -4,7 +4,7 @@ import { ALG_NAMES, type AppEnv, now, rp } from '../lib/env';
 import { consumeCeremony, startCeremony } from '../lib/ceremony';
 import { destroySession, requireSession } from '../lib/session';
 import { type PasskeyRow, getPasskey, parseTransports, verifyAssertion } from '../lib/webauthn';
-import { UNKNOWN_PROVIDER_NAME, ZERO_AAGUID } from '../lib/aaguid';
+import { UNKNOWN_PROVIDER_NAME, ZERO_AAGUID, customAaguid } from '../lib/aaguid';
 
 export const account = new Hono<AppEnv>();
 
@@ -30,21 +30,26 @@ account.get('/me', async (c) => {
   return c.json({
     rpId: rp(c.env).rpID,
     user: { id: user.id, name: user.name, email: user.email, createdAt: user.created_at },
-    passkeys: passkeys.results.map((p) => ({
-      id: p.id,
-      providerName: p.provider_name ?? UNKNOWN_PROVIDER_NAME,
-      iconLight: p.icon_light,
-      iconDark: p.icon_dark,
-      aaguid: p.aaguid,
-      unknownProvider: p.aaguid === ZERO_AAGUID || !p.provider_name,
-      alg: p.alg,
-      algName: ALG_NAMES[p.alg] ?? `COSE ${p.alg}`,
-      synced: p.backed_up === 1,
-      status: p.status,
-      transports: parseTransports(p),
-      createdAt: p.created_at,
-      lastUsedAt: p.last_used_at,
-    })),
+    passkeys: passkeys.results.map((p) => {
+      // The community list wins; fall back to the custom list for AAGUIDs it doesn't have.
+      const custom = p.provider_name ? undefined : customAaguid(p.aaguid);
+      const providerName = p.provider_name ?? custom?.name ?? null;
+      return {
+        id: p.id,
+        providerName: providerName ?? UNKNOWN_PROVIDER_NAME,
+        iconLight: custom ? (custom.icon_light ?? null) : p.icon_light,
+        iconDark: custom ? (custom.icon_dark ?? null) : p.icon_dark,
+        aaguid: p.aaguid,
+        unknownProvider: p.aaguid === ZERO_AAGUID || !providerName,
+        alg: p.alg,
+        algName: ALG_NAMES[p.alg] ?? `COSE ${p.alg}`,
+        synced: p.backed_up === 1,
+        status: p.status,
+        transports: parseTransports(p),
+        createdAt: p.created_at,
+        lastUsedAt: p.last_used_at,
+      };
+    }),
   });
 });
 

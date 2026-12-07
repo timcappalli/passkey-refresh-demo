@@ -56,5 +56,6 @@ mise run dev          # http://localhost:5173
 
 ## Notes
 
-- **AAGUID cache:** the list from [passkey-authenticator-aaguids](https://github.com/passkeydeveloper/passkey-authenticator-aaguids) is downloaded into D1 on the first API request. It's downloaded again only when a new passkey's AAGUID isn't in it. If the AAGUID is still missing after that, the passkey is stored with the all-zero AAGUID and shown as "Passkey location unknown".
+- **AAGUID cache:** the list from [passkey-authenticator-aaguids](https://github.com/passkeydeveloper/passkey-authenticator-aaguids) is downloaded into D1 on the first API request. It's downloaded again only when a new passkey's AAGUID isn't in it or in the custom list. If the AAGUID is still missing after that, the passkey is stored with the all-zero AAGUID and shown as "Passkey location unknown".
+- **Custom AAGUIDs:** add AAGUIDs that aren't in the community list to `src/worker/data/custom_aaguids.json`, keyed by lowercase AAGUID. `name` is required; `icon_light` and `icon_dark` are optional. The community list takes precedence, and the custom list is bundled with the worker, so edits take effect on the next build or dev reload.
 - **ML-DSA on Workers:** WebCrypto in Workers doesn't support ML-DSA yet, so `src/worker/lib/webauthn.ts` reports PQC support to SimpleWebAuthn, and `src/worker/lib/mldsa.ts` verifies ML-DSA assertions with noble. Registrations use `attestation: 'none'`, so no ML-DSA attestation signature has to be checked. If Workers gains native ML-DSA, SimpleWebAuthn's own path is used automatically.

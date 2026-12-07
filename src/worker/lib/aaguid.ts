@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import customAaguidsJson from '../data/custom_aaguids.json';
 
 const AAGUID_URL =
   'https://raw.githubusercontent.com/passkeydeveloper/passkey-authenticator-aaguids/main/combined_aaguid.json';
@@ -7,6 +8,26 @@ export const ZERO_AAGUID = '00000000-0000-0000-0000-000000000000';
 export const UNKNOWN_PROVIDER_NAME = 'Passkey location unknown';
 
 type AaguidEntry = { name: string; icon_light?: string; icon_dark?: string };
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * AAGUIDs from src/worker/data/custom_aaguids.json, keyed by lowercase AAGUID. Keys that aren't
+ * AAGUIDs (such as "$comment") and entries without a name are ignored.
+ */
+const CUSTOM_AAGUIDS: ReadonlyMap<string, AaguidEntry> = new Map(
+  Object.entries(customAaguidsJson as Record<string, unknown>).flatMap(([key, value]) => {
+    const aaguid = key.toLowerCase();
+    const e = value as Partial<AaguidEntry> | null;
+    if (!UUID_RE.test(aaguid) || aaguid === ZERO_AAGUID || typeof e?.name !== 'string' || !e.name) return [];
+    return [[aaguid, { name: e.name, icon_light: e.icon_light, icon_dark: e.icon_dark }] as const];
+  }),
+);
+
+/** Look up an AAGUID in the custom list (used only when it isn't in the community list). */
+export function customAaguid(aaguid: string): AaguidEntry | undefined {
+  return CUSTOM_AAGUIDS.get(aaguid.toLowerCase());
+}
 
 /** Download the community AAGUID list and upsert it into D1. */
 export async function refreshAaguidCache(env: Env): Promise<void> {
@@ -46,8 +67,9 @@ async function isKnown(env: Env, aaguid: string): Promise<boolean> {
 }
 
 /**
- * Resolve the AAGUID to store for a newly created passkey. Unknown AAGUIDs trigger one refresh of
- * the cached list; if still unknown the passkey is stored with the all-zero AAGUID.
+ * Resolve the AAGUID to store for a newly created passkey. An AAGUID missing from the cached
+ * community list is checked against the custom list; if it isn't there either, the cached list is
+ * refreshed once, and if it's still unknown the passkey is stored with the all-zero AAGUID.
  */
 export async function resolveAaguid(env: Env, rawAaguid: string): Promise<string> {
   const aaguid = rawAaguid.toLowerCase();
@@ -55,10 +77,11 @@ export async function resolveAaguid(env: Env, rawAaguid: string): Promise<string
   try {
     await ensureAaguidCache(env);
     if (await isKnown(env, aaguid)) return aaguid;
+    if (customAaguid(aaguid)) return aaguid;
     await refreshAaguidCache(env);
     if (await isKnown(env, aaguid)) return aaguid;
   } catch (err) {
     console.error('AAGUID lookup failed', err);
   }
-  return ZERO_AAGUID;
+  return customAaguid(aaguid) ? aaguid : ZERO_AAGUID;
 }
