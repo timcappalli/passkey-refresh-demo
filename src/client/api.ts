@@ -22,10 +22,17 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
 
 const NO_TEST_KEY = 'noTestAfterCreate';
 
-export const noTestAfterCreate = {
-  get: () => localStorage.getItem(NO_TEST_KEY) === 'true',
-  set: (on: boolean) => (on ? localStorage.setItem(NO_TEST_KEY, 'true') : localStorage.removeItem(NO_TEST_KEY)),
-};
+function localFlag(key: string) {
+  return {
+    get: () => localStorage.getItem(key) === 'true',
+    set: (on: boolean) => (on ? localStorage.setItem(key, 'true') : localStorage.removeItem(key)),
+  };
+}
+
+export const noTestAfterCreate = localFlag(NO_TEST_KEY);
+
+/** Refresh every ES256 passkey on sign-in, even if its provider isn't on the refresh AAGUID list. */
+export const alwaysRefreshEs256 = localFlag('alwaysRefreshES256');
 
 export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);

@@ -49,7 +49,11 @@ auth.post('/options', async (c) => {
 });
 
 auth.post('/verify', async (c) => {
-  const { response, postCreate } = await c.req.json<{ response: AuthenticationResponseJSON; postCreate?: boolean }>();
+  const { response, postCreate, forceRefresh } = await c.req.json<{
+    response: AuthenticationResponseJSON;
+    postCreate?: boolean;
+    forceRefresh?: boolean;
+  }>();
   const ceremony = await consumeCeremony(c, 'auth');
   if (!ceremony?.challenge) return c.json({ error: 'This sign-in attempt expired. Please try again.' }, 400);
 
@@ -94,8 +98,8 @@ auth.post('/verify', async (c) => {
     if (justCreated) await consumeCeremony(c, 'postcreate');
   }
 
-  if (needsRefresh(passkey) && !justCreated) {
-    // Legacy algorithm (and, if the AAGUID list is set, a provider on it): no session yet. Hand the user to the "Refresh your passkey" interstitial.
+  if (needsRefresh(passkey, forceRefresh === true) && !justCreated) {
+    // Legacy algorithm (and, if the AAGUID list is set and not overridden, a provider on it): no session yet. Hand the user to the "Refresh your passkey" interstitial.
     await startCeremony<RefreshPayload>(c, 'refresh', {
       userId: passkey.user_id,
       payload: { userId: passkey.user_id, oldCredentialId: passkey.id, transports: parseTransports(passkey) },

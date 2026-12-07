@@ -8,8 +8,8 @@ import {
   browserSupportsWebAuthnAutofill,
   sendSignal,
 } from '@simplewebauthn/browser';
-import { ApiError, api, noTestAfterCreate } from './api';
-import { passkeyIcon, refreshIcon, testOffIcon, testOnIcon } from './icons';
+import { ApiError, alwaysRefreshEs256, api, noTestAfterCreate } from './api';
+import { passkeyIcon, refreshIcon, refreshOffIcon } from './icons';
 import { startAuthentication, startRegistration } from './webauthn';
 
 type Next = { next: 'account' | 'signin' | 'refresh'; email?: string };
@@ -34,7 +34,7 @@ const createNotice = $('create-notice');
 const createButton = $<HTMLButtonElement>('create-button');
 const refreshNotice = $('refresh-notice');
 const refreshStart = $<HTMLButtonElement>('refresh-start');
-const toggle = $<HTMLButtonElement>('no-test-toggle');
+const toggle = $<HTMLButtonElement>('always-refresh-toggle');
 
 document.querySelectorAll<HTMLElement>('[data-icon="passkey"]').forEach((el) => (el.outerHTML = passkeyIcon));
 document.querySelectorAll<HTMLElement>('[data-icon="refresh"]').forEach((el) => (el.innerHTML = refreshIcon));
@@ -130,7 +130,9 @@ function showRefresh() {
 
 async function finishSignIn(response: AuthenticationResponseJSON, postCreate = false) {
   try {
-    const { next } = await api<Next>('/api/auth/verify', { body: { response, postCreate } });
+    const { next } = await api<Next>('/api/auth/verify', {
+      body: { response, postCreate, forceRefresh: alwaysRefreshEs256.get() },
+    });
     if (next === 'refresh') return showRefresh();
     location.assign('/account');
   } catch (err) {
@@ -231,21 +233,21 @@ refreshStart.addEventListener('click', async () => {
   }
 });
 
-// ---------- noTestAfterCreate toggle ----------
+// ---------- alwaysRefreshES256 toggle ----------
 
 function renderToggle() {
-  const on = noTestAfterCreate.get();
-  toggle.innerHTML = on ? testOffIcon : testOnIcon;
+  const on = alwaysRefreshEs256.get();
+  toggle.innerHTML = on ? refreshIcon : refreshOffIcon;
   toggle.setAttribute('aria-pressed', String(on));
   const label = on
-    ? 'Skip sign-in test after creating a passkey (on)'
-    : 'Test sign-in after creating a passkey (skip is off)';
+    ? 'Always refresh ES256 passkeys, ignoring the AAGUID list (on)'
+    : 'Always refresh ES256 passkeys, ignoring the AAGUID list (off)';
   toggle.title = label;
   toggle.setAttribute('aria-label', label);
 }
 
 toggle.addEventListener('click', () => {
-  noTestAfterCreate.set(!noTestAfterCreate.get());
+  alwaysRefreshEs256.set(!alwaysRefreshEs256.get());
   renderToggle();
 });
 

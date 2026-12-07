@@ -44,7 +44,8 @@ mise run dev          # http://localhost:5173
   - The exception is the test sign-in right after account creation. It goes straight to My Account, but only for the credential this browser just created (tracked by a short-lived `postcreate` ceremony cookie). Choosing **Start over** and signing in from the main page still shows the refresh.
   - The refresh asks for `ML-DSA-87, ML-DSA-65, ML-DSA-44, ES384` with the same `user.id` and empty `excludeCredentials`. The `hints` come from the transports of the passkey just used.
   - Once the refresh succeeds, the old passkey is marked `disabled` and the new one `enabled`. The user then gets a fresh sign-in screen titled **Use your new passkey**, and signing in with the new passkey creates a session.
-- **`noTestAfterCreate`:** the small icon at the bottom right of the sign-in page toggles `localStorage.noTestAfterCreate`. When it's `true`, both account creation and the refresh go straight to My Account instead of asking for a test sign-in.
+- **`alwaysRefreshES256`:** the small refresh icon at the bottom right of the home page toggles `localStorage.alwaysRefreshES256`. When it's `true`, signing in with any ES256 passkey opens the refresh, even if its provider isn't on the refresh AAGUID list. This lets providers that aren't on the list yet test the flow.
+- **`noTestAfterCreate`:** set `localStorage.noTestAfterCreate` to `true` (from the browser console) to have both account creation and the refresh go straight to My Account instead of asking for a test sign-in.
 - **My Account:** shows the account details and a passkey list. Each passkey shows:
   - the provider name and icon, looked up by AAGUID
   - when it was created and last used
