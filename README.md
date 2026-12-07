@@ -41,6 +41,7 @@ mise run dev          # http://localhost:5173
 - **Create account:** collects a name and an email. The email becomes `user.name` and a new random `user.id` is generated. Only ES256 is offered.
 - **Sign in:** the email field supports passkey autofill (`autocomplete="username webauthn"`), and there's also a button.
   - Signing in with an **ES256** passkey doesn't create a session. It opens the refresh interstitial instead.
+  - **Refresh AAGUID list:** `src/worker/data/refresh_aaguids.json` is a JSON array of AAGUIDs for providers that support ES384 or better. When it's empty, every ES256 passkey is refreshed. When it has entries, only ES256 passkeys whose AAGUID is on the list are refreshed. Any other passkey signs in normally.
   - The exception is the test sign-in right after account creation. It goes straight to My Account, but only for the credential this browser just created (tracked by a short-lived `postcreate` ceremony cookie). Choosing **Start over** and signing in from the main page still shows the refresh.
   - The refresh asks for `ML-DSA-87, ML-DSA-65, ML-DSA-44, ES384` with the same `user.id` and empty `excludeCredentials`. The `hints` come from the transports of the passkey just used.
   - Once the refresh succeeds, the old passkey is marked `disabled` and the new one `enabled`. The user then gets a fresh sign-in screen titled **Use your new passkey**, and signing in with the new passkey creates a session.

@@ -4,8 +4,9 @@ import {
   type AuthenticatorTransport,
   generateAuthenticationOptions,
 } from '@simplewebauthn/server';
-import { ALG, type AppEnv, now, rp } from '../lib/env';
+import { type AppEnv, now, rp } from '../lib/env';
 import { consumeCeremony, getCeremony, startCeremony } from '../lib/ceremony';
+import { needsRefresh } from '../lib/refresh-policy';
 import { mintSession } from '../lib/session';
 import { type PasskeyRow, getPasskey, parseTransports, verifyAssertion } from '../lib/webauthn';
 import type { PostCreatePayload } from './register';
@@ -93,8 +94,8 @@ auth.post('/verify', async (c) => {
     if (justCreated) await consumeCeremony(c, 'postcreate');
   }
 
-  if (passkey.alg === ALG.ES256 && !justCreated) {
-    // Legacy algorithm: no session yet. Hand the user to the "Refresh your passkey" interstitial.
+  if (needsRefresh(passkey) && !justCreated) {
+    // Legacy algorithm (and, if the AAGUID list is set, a provider on it): no session yet. Hand the user to the "Refresh your passkey" interstitial.
     await startCeremony<RefreshPayload>(c, 'refresh', {
       userId: passkey.user_id,
       payload: { userId: passkey.user_id, oldCredentialId: passkey.id, transports: parseTransports(passkey) },
