@@ -1,10 +1,10 @@
 import {
   type PublicKeyCredentialRequestOptionsJSON,
   sendSignal,
-  startAuthentication,
 } from '@simplewebauthn/browser';
 import { ApiError, api, escapeHtml } from './api';
 import { passkeyIcon } from './icons';
+import { startAuthentication } from './webauthn';
 
 type Passkey = {
   id: string;

@@ -7,11 +7,10 @@ import {
   browserSupportsWebAuthn,
   browserSupportsWebAuthnAutofill,
   sendSignal,
-  startAuthentication,
-  startRegistration,
 } from '@simplewebauthn/browser';
 import { ApiError, api, noTestAfterCreate } from './api';
 import { passkeyIcon, refreshIcon, testOffIcon, testOnIcon } from './icons';
+import { startAuthentication, startRegistration } from './webauthn';
 
 type Next = { next: 'account' | 'signin' | 'refresh'; email?: string };
 type SignInMode = 'default' | 'created' | 'refreshed';
