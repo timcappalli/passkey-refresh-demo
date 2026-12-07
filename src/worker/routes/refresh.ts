@@ -9,7 +9,7 @@ import { type AppEnv, REFRESH_ALGS, rp } from '../lib/env';
 import { consumeCeremony, getCeremony, setCeremonyChallenge } from '../lib/ceremony';
 import { mintSession } from '../lib/session';
 import { insertPasskeyStmt } from '../lib/passkeys';
-import { coseAlg, transportsToHints } from '../lib/webauthn';
+import { coseAlg, transportsToHints, withoutAttestation } from '../lib/webauthn';
 import type { RefreshPayload } from './auth';
 
 export const refresh = new Hono<AppEnv>();
@@ -34,7 +34,7 @@ refresh.post('/options', async (c) => {
     userID: isoBase64URL.toBuffer(user.id),
     userName: user.email,
     userDisplayName: user.name,
-    attestationType: 'none',
+    attestationType: 'direct',
     supportedAlgorithmIDs: REFRESH_ALGS,
     excludeCredentials: [],
     authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
@@ -56,7 +56,7 @@ refresh.post('/verify', async (c) => {
   let verification;
   try {
     verification = await verifyRegistrationResponse({
-      response: body.response,
+      response: withoutAttestation(body.response),
       expectedChallenge: ceremony.challenge,
       expectedOrigin: origins,
       expectedRPID: rpID,

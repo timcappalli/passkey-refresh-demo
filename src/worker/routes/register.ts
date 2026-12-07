@@ -9,6 +9,7 @@ import { type AppEnv, LEGACY_ALGS, now, randomId, rp } from '../lib/env';
 import { consumeCeremony, startCeremony } from '../lib/ceremony';
 import { mintSession } from '../lib/session';
 import { insertPasskeyStmt } from '../lib/passkeys';
+import { withoutAttestation } from '../lib/webauthn';
 
 type RegisterPayload = { userId: string; name: string; email: string };
 
@@ -35,7 +36,7 @@ register.post('/options', async (c) => {
     userID: isoBase64URL.toBuffer(userId),
     userName: email,
     userDisplayName: name,
-    attestationType: 'none',
+    attestationType: 'direct',
     supportedAlgorithmIDs: LEGACY_ALGS,
     authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
   });
@@ -59,7 +60,7 @@ register.post('/verify', async (c) => {
   let verification;
   try {
     verification = await verifyRegistrationResponse({
-      response: body.response,
+      response: withoutAttestation(body.response),
       expectedChallenge: ceremony.challenge,
       expectedOrigin: origins,
       expectedRPID: rpID,
@@ -84,5 +85,7 @@ register.post('/verify', async (c) => {
     await mintSession(c, userId);
     return c.json({ next: 'account' });
   }
-  return c.json({ next: 'signin' });
+  // Return the email so the sign-in step can be prefilled and use an allowlist instead of the
+  // account picker.
+  return c.json({ next: 'signin', email });
 });

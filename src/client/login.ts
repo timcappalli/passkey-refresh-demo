@@ -73,12 +73,12 @@ function showView(name: keyof typeof views) {
   for (const [key, el] of Object.entries(views)) el.hidden = key !== name;
 }
 
-/** Email the sign-in step is locked to (after a refresh), used to build an allowlist. */
+/** Email the sign-in step is locked to (after account creation or a refresh), used to build an allowlist. */
 let knownEmail: string | null = null;
 
 function showSignIn(mode: SignInMode, email?: string) {
   WebAuthnAbortService.cancelCeremony();
-  knownEmail = mode === 'refreshed' && email ? email : null;
+  knownEmail = mode !== 'default' && email ? email : null;
   signinEmail.value = knownEmail ?? '';
   signinEmail.readOnly = !!knownEmail;
   // A prefilled username uses an allowlist via the button; passkey autofill only for an empty field.
@@ -180,12 +180,12 @@ $('create-form').addEventListener('submit', async (e) => {
   try {
     const optionsJSON = await api<PublicKeyCredentialCreationOptionsJSON>('/api/register/options', { body: { name, email } });
     const response = await startRegistration({ optionsJSON });
-    const { next } = await api<Next>('/api/register/verify', {
+    const { next, email: createdEmail } = await api<Next>('/api/register/verify', {
       body: { response, noTestAfterCreate: noTestAfterCreate.get() },
     });
     form.reset();
     if (next === 'account') return location.assign('/account');
-    showSignIn('created');
+    showSignIn('created', createdEmail);
   } catch (err) {
     if (!isCancel(err)) showNotice(createNotice, friendlyError(err, 'We couldn’t create your account. Please try again.'));
     void startConditionalSignIn();

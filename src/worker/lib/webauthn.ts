@@ -2,24 +2,56 @@ import {
   type AuthenticationResponseJSON,
   type AuthenticatorTransport,
   type PublicKeyCredentialHint,
+  type RegistrationResponseJSON,
   type VerifiedAuthenticationResponse,
   PQCNotSupportedError,
   SettingsService,
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
-import { cose, decodeCredentialPublicKey } from '@simplewebauthn/server/helpers';
+import {
+  cose,
+  decodeAttestationObject,
+  decodeCredentialPublicKey,
+  isoBase64URL,
+  isoCBOR,
+} from '@simplewebauthn/server/helpers';
 import { type Env, rp } from './env';
 import { verifyMLDSAAuthentication } from './mldsa';
 
 /**
  * Workers' WebCrypto doesn't implement ML-DSA yet, so SimpleWebAuthn would refuse ML-DSA passkeys
  * at registration. We verify ML-DSA assertions ourselves with @noble/post-quantum (see
- * `verifyAssertion`), so report PQC as supported. Registrations request `attestation: 'none'`, so
- * no ML-DSA attestation signature needs WebCrypto. If the runtime gains native ML-DSA support, the
- * native check passes and SimpleWebAuthn verifies everything itself.
+ * `verifyAssertion`), so report PQC as supported. Attestation statements are dropped before
+ * registration verification (see `withoutAttestation`), so no ML-DSA attestation signature needs
+ * WebCrypto. If the runtime gains native ML-DSA support, the native check passes and SimpleWebAuthn
+ * verifies everything itself.
  */
 if (!SettingsService.runtimeSupportsPQC()) {
   SettingsService.runtimeSupportsPQC = () => true;
+}
+
+/**
+ * Registrations request `attestation: 'direct'` only so that browsers keep the real AAGUID: with
+ * `'none'`, browsers replace the AAGUID of security keys with all zeros. The AAGUID is used only to
+ * name the passkey provider, so the attestation statement itself isn't verified. Rewriting it to the
+ * `none` format before verification keeps the authenticator data (and AAGUID) intact and avoids
+ * verifying attestation formats or signature algorithms that this runtime may not support.
+ */
+export function withoutAttestation(response: RegistrationResponseJSON): RegistrationResponseJSON {
+  const attestationObject = decodeAttestationObject(isoBase64URL.toBuffer(response.response.attestationObject));
+  if (attestationObject.get('fmt') === 'none') return response;
+  const stripped = new Map<string, unknown>([
+    ['fmt', 'none'],
+    ['attStmt', new Map()],
+    ['authData', attestationObject.get('authData')],
+  ]);
+  return {
+    ...response,
+    response: {
+      ...response.response,
+      attestationObject: isoBase64URL.fromBuffer(isoCBOR.encode(stripped as Parameters<typeof isoCBOR.encode>[0])),
+    },
+  };
 }
 
 export type PasskeyRow = {
