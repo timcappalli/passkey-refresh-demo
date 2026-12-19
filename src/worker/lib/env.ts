@@ -41,6 +41,9 @@ export const LEGACY_ALGS = [ALG.ES256];
 /** Algorithms offered during a passkey refresh, in preference order. */
 export const REFRESH_ALGS = [ALG.ML_DSA_87, ALG.ML_DSA_65, ALG.ML_DSA_44, ALG.ES384];
 
+/** How long a skipped refresh stays hidden for that passkey before it's offered again. */
+export const REFRESH_HOLDDOWN_MS = 7 * 24 * 60 * 60_000;
+
 export const ALG_NAMES: Record<number, string> = {
   [-7]: 'ES256',
   [-35]: 'ES384',

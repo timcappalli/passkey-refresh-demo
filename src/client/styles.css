@@ -661,6 +661,19 @@ main {
   display: none;
 }
 
+.refresh__skip {
+  margin-top: 20px;
+  color: var(--text-2);
+}
+
+.refresh__skip p {
+  margin: 0 0 4px;
+}
+
+.refresh__skip[hidden] {
+  display: none;
+}
+
 /* ---------- Dev toggle ---------- */
 
 .dev-toggle {

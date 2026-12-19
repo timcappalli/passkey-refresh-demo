@@ -50,6 +50,8 @@ export type PasskeyRow = {
   backed_up: number;
   created_at: number;
   last_used_at: number | null;
+  /** Set when the user skips the refresh: it isn't offered again for this passkey until then. */
+  refresh_snoozed_until: number | null;
 };
 
 export function publicKeyBytes(row: PasskeyRow): Uint8Array<ArrayBuffer> {

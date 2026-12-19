@@ -1,5 +1,5 @@
 import refreshAaguidsJson from '../data/refresh_aaguids.json';
-import { ALG } from './env';
+import { ALG, now } from './env';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -18,10 +18,16 @@ const REFRESH_AAGUIDS: ReadonlySet<string> = new Set(
  * Whether signing in with this passkey should send the user into the refresh flow. ES256 passkeys
  * are always refreshed when the AAGUID list is empty, or when the client asks to ignore the list
  * (`forceRefresh`, for providers testing before they're on it). Otherwise only ES256 passkeys from
- * a listed provider are refreshed; everyone else signs in normally.
+ * a listed provider are refreshed; everyone else signs in normally. A passkey whose refresh the user
+ * skipped isn't refreshed again until its holddown ends, unless `forceRefresh` is set.
  */
-export function needsRefresh(passkey: { alg: number; aaguid: string }, forceRefresh = false): boolean {
+export function needsRefresh(
+  passkey: { alg: number; aaguid: string; refresh_snoozed_until: number | null },
+  forceRefresh = false,
+): boolean {
   if (passkey.alg !== ALG.ES256) return false;
-  if (forceRefresh || REFRESH_AAGUIDS.size === 0) return true;
+  if (forceRefresh) return true;
+  if (passkey.refresh_snoozed_until && passkey.refresh_snoozed_until > now()) return false;
+  if (REFRESH_AAGUIDS.size === 0) return true;
   return REFRESH_AAGUIDS.has(passkey.aaguid.toLowerCase());
 }

@@ -124,6 +124,11 @@
             <p class="refresh__instruction" id="refresh-instruction" hidden></p>
             <button class="btn btn--primary" type="button" id="refresh-start" style="min-width: 200px">Refresh passkey</button>
           </div>
+          <!-- Shown only after a refresh attempt fails: one try is required, then the user may skip. -->
+          <div class="refresh__skip" id="refresh-skip-row" hidden>
+            <p>Having trouble? You can skip this for now and we'll ask again in about a week.</p>
+            <button class="btn btn--link" type="button" id="refresh-skip">Not now</button>
+          </div>
         </div>
       </div>
     </section>

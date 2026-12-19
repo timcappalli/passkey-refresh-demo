@@ -36,6 +36,8 @@ const createButton = $<HTMLButtonElement>('create-button');
 const refreshNotice = $('refresh-notice');
 const refreshInstruction = $('refresh-instruction');
 const refreshStart = $<HTMLButtonElement>('refresh-start');
+const refreshSkipRow = $('refresh-skip-row');
+const refreshSkip = $<HTMLButtonElement>('refresh-skip');
 const toggle = $<HTMLButtonElement>('always-refresh-toggle');
 
 document.querySelectorAll<HTMLElement>('[data-icon="passkey"]').forEach((el) => (el.outerHTML = passkeyIcon));
@@ -137,6 +139,7 @@ function setRefreshInstruction(info?: RefreshInfo) {
 function showRefresh(info?: RefreshInfo) {
   WebAuthnAbortService.cancelCeremony();
   hideNotice(refreshNotice);
+  refreshSkipRow.hidden = true;
   setRefreshInstruction(info);
   showView('refresh');
   document.title = 'Time for a quick passkey refresh · Juniper & Co.';
@@ -244,8 +247,28 @@ refreshStart.addEventListener('click', async () => {
       return showNotice(signinNotice, err.message);
     }
     if (!isCancel(err)) showNotice(refreshNotice, friendlyError(err, 'We couldn’t refresh your passkey. Please try again.'));
+    // One attempt is required. After it fails or is cancelled (for example, the credential manager
+    // doesn't support the new algorithms yet), let the user skip it for a while.
+    refreshSkipRow.hidden = false;
   } finally {
     busy(refreshStart, false);
+  }
+});
+
+refreshSkip.addEventListener('click', async () => {
+  hideNotice(refreshNotice);
+  busy(refreshSkip, true);
+  try {
+    await api<Next>('/api/refresh/skip', { body: {} });
+    location.assign('/account');
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      showSignIn('default');
+      return showNotice(signinNotice, err.message);
+    }
+    showNotice(refreshNotice, friendlyError(err, 'Something went wrong. Please try again.'));
+  } finally {
+    busy(refreshSkip, false);
   }
 });
 

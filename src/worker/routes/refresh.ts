@@ -5,7 +5,7 @@ import {
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
-import { type AppEnv, REFRESH_ALGS, now, rp } from '../lib/env';
+import { type AppEnv, REFRESH_ALGS, REFRESH_HOLDDOWN_MS, now, rp } from '../lib/env';
 import { consumeCeremony, getCeremony, setCeremonyChallenge } from '../lib/ceremony';
 import { mintSession } from '../lib/session';
 import { insertPasskeyStmt } from '../lib/passkeys';
@@ -105,6 +105,26 @@ refresh.post('/verify', async (c) => {
   await c.env.DB.batch(stmts);
 
   // The user already signed in with the old passkey at the start of the refresh: no second sign-in.
+  await mintSession(c, userId);
+  return c.json({ next: 'account' });
+});
+
+/**
+ * "Not now": the user tried the refresh at least once (options were issued for this ceremony) and
+ * it didn't work. Sign them in and hold the refresh off for this passkey for REFRESH_HOLDDOWN_MS,
+ * so it doesn't come up on every sign-in.
+ */
+refresh.post('/skip', async (c) => {
+  const ceremony = await getCeremony<RefreshPayload>(c, 'refresh');
+  if (!ceremony) return c.json({ error: 'Please sign in again.' }, 401);
+  if (!ceremony.challenge) return c.json({ error: 'Please try refreshing your passkey first.' }, 409);
+  const { userId, oldCredentialId } = ceremony.payload;
+
+  await consumeCeremony(c, 'refresh');
+  await c.env.DB.prepare('UPDATE passkeys SET refresh_snoozed_until = ? WHERE id = ? AND user_id = ?')
+    .bind(now() + REFRESH_HOLDDOWN_MS, oldCredentialId, userId)
+    .run();
+
   await mintSession(c, userId);
   return c.json({ next: 'account' });
 });
