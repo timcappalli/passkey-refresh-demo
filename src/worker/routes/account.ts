@@ -20,7 +20,7 @@ account.get('/me', async (c) => {
       `SELECT p.*, a.name AS provider_name, a.icon_light, a.icon_dark
        FROM passkeys p LEFT JOIN aaguids a ON a.aaguid = p.aaguid
        WHERE p.user_id = ?
-       ORDER BY (p.status = 'enabled') DESC, p.created_at DESC`,
+       ORDER BY p.created_at DESC`,
     )
       .bind(userId)
       .all<PasskeyRow & { provider_name: string | null; icon_light: string | null; icon_dark: string | null }>(),
@@ -44,7 +44,6 @@ account.get('/me', async (c) => {
         alg: p.alg,
         algName: ALG_NAMES[p.alg] ?? `COSE ${p.alg}`,
         synced: p.backed_up === 1,
-        status: p.status,
         transports: parseTransports(p),
         createdAt: p.created_at,
         lastUsedAt: p.last_used_at,
@@ -59,14 +58,10 @@ account.delete('/passkeys/:id', async (c) => {
   const passkey = await getPasskey(c.env, id);
   if (!passkey || passkey.user_id !== userId) return c.json({ error: 'Passkey not found.' }, 404);
 
-  if (passkey.status === 'enabled') {
-    const { n } = (await c.env.DB.prepare(
-      `SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ? AND status = 'enabled'`,
-    )
-      .bind(userId)
-      .first<{ n: number }>())!;
-    if (n <= 1) return c.json({ error: 'You can’t delete your only passkey.' }, 409);
-  }
+  const { n } = (await c.env.DB.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?')
+    .bind(userId)
+    .first<{ n: number }>())!;
+  if (n <= 1) return c.json({ error: 'You can’t delete your only passkey.' }, 409);
 
   await c.env.DB.prepare('DELETE FROM passkeys WHERE id = ? AND user_id = ?').bind(id, userId).run();
   return c.json({ deleted: id, rpId: rp(c.env).rpID });

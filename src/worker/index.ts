@@ -44,6 +44,7 @@ async function cleanup(env: Env) {
     env.DB.prepare('DELETE FROM sessions WHERE expires_at < ? OR user_id NOT IN (SELECT DISTINCT user_id FROM passkeys)').bind(t),
     env.DB.prepare('DELETE FROM users WHERE id NOT IN (SELECT DISTINCT user_id FROM passkeys)'),
     env.DB.prepare('DELETE FROM ceremonies WHERE expires_at < ?').bind(t),
+    env.DB.prepare('DELETE FROM audit_log WHERE created_at < ?').bind(t - MAX_PASSKEY_AGE),
   ]);
   console.log(
     `Cleanup: ${results[0]?.meta.changes ?? 0} passkeys, ${results[2]?.meta.changes ?? 0} users, ` +

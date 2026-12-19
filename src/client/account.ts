@@ -2,7 +2,7 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
   sendSignal,
 } from '@simplewebauthn/browser';
-import { ApiError, api, escapeHtml } from './api';
+import { ApiError, REFRESHED_KEY, api, escapeHtml } from './api';
 import { passkeyIcon } from './icons';
 import { startAuthentication } from './webauthn';
 
@@ -15,7 +15,6 @@ type Passkey = {
   alg: number;
   algName: string;
   synced: boolean;
-  status: 'enabled' | 'disabled';
   createdAt: number;
   lastUsedAt: number | null;
 };
@@ -37,7 +36,13 @@ const PQC_ALGS = new Set([-48, -49, -50]);
 let me: Me | null = null;
 
 function showError(message: string) {
+  showNotice(message, 'error');
+}
+
+function showNotice(message: string, kind: 'error' | 'ok') {
   notice.textContent = message;
+  notice.className = `notice notice--${kind}`;
+  notice.setAttribute('role', kind === 'error' ? 'alert' : 'status');
   notice.hidden = false;
 }
 
@@ -64,28 +69,12 @@ function render() {
   $('d-since').textContent = dateOnly.format(user.createdAt);
   $('d-id').textContent = user.id;
 
-  const active = passkeys.filter((p) => p.status === 'enabled');
-  const inactive = passkeys.filter((p) => p.status === 'disabled');
-
   if (!passkeys.length) {
     list.innerHTML = '<ul class="passkeys"><li class="empty">No passkeys yet.</li></ul>';
     return;
   }
 
-  // Keep the inactive section open across re-renders.
-  const inactiveOpen = list.querySelector<HTMLDetailsElement>('.inactive-passkeys')?.open ?? false;
-  const item = (p: Passkey) => passkeyItem(p, p.status === 'enabled' && active.length <= 1);
-
-  list.innerHTML = `
-    <ul class="passkeys">${active.length ? active.map(item).join('') : '<li class="empty">No active passkeys.</li>'}</ul>
-    ${
-      inactive.length
-        ? `<details class="inactive-passkeys"${inactiveOpen ? ' open' : ''}>
-            <summary>Inactive passkeys <span class="count">${inactive.length}</span></summary>
-            <ul class="passkeys">${inactive.map(item).join('')}</ul>
-          </details>`
-        : ''
-    }`;
+  list.innerHTML = `<ul class="passkeys">${passkeys.map((p) => passkeyItem(p, passkeys.length <= 1)).join('')}</ul>`;
 }
 
 function passkeyItem(p: Passkey, onlyOne: boolean) {
@@ -94,7 +83,7 @@ function passkeyItem(p: Passkey, onlyOne: boolean) {
     `<span>${p.lastUsedAt ? `Last used ${dateTime.format(p.lastUsedAt)}` : 'Never used'}</span>`,
   ].join('');
   return `
-      <li class="passkey${p.status === 'disabled' ? ' is-disabled' : ''}" data-id="${escapeHtml(p.id)}">
+      <li class="passkey" data-id="${escapeHtml(p.id)}">
         <div class="passkey__icon">${providerIcon(p)}</div>
         <div>
           <div class="passkey__title">
@@ -105,19 +94,14 @@ function passkeyItem(p: Passkey, onlyOne: boolean) {
                 : '<span class="badge badge--device" title="Not backup eligible (BE=0)">Device-bound</span>'
             }
             <span class="badge badge--alg${PQC_ALGS.has(p.alg) ? ' is-pqc' : ''}" title="COSE algorithm ${p.alg}">${escapeHtml(p.algName)}</span>
-            ${p.status === 'disabled' ? '<span class="badge badge--replaced" title="Replaced during a passkey refresh; can’t be used to sign in">Replaced</span>' : ''}
           </div>
           <div class="passkey__meta">${meta}</div>
         </div>
-        ${
-          p.status === 'enabled'
-            ? `<div class="passkey__actions">
+        <div class="passkey__actions">
           <button class="btn btn--ghost btn--sm" type="button" data-action="test">Test</button>
           <button class="btn btn--ghost btn--sm" type="button" data-action="delete"
             ${onlyOne ? 'disabled title="You can’t delete your only passkey"' : ''}>Delete</button>
-        </div>`
-            : ''
-        }
+        </div>
       </li>`;
 }
 
@@ -125,6 +109,17 @@ async function load() {
   try {
     me = await api<Me>('/api/me');
     render();
+    if (sessionStorage.getItem(REFRESHED_KEY)) {
+      sessionStorage.removeItem(REFRESHED_KEY);
+      showNotice('Your passkey has been refreshed.', 'ok');
+      // The old passkey is gone: let credential managers remove any leftover copies.
+      sendSignal({
+        signalName: 'allAcceptedCredentials',
+        rpID: me.rpId,
+        userID: me.user.id,
+        allAcceptedCredentialIDs: me.passkeys.map((p) => p.id),
+      }).catch(() => {});
+    }
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) return location.replace('/');
     list.innerHTML = '';

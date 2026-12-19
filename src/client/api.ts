@@ -29,7 +29,11 @@ function localFlag(key: string) {
   };
 }
 
+/** Skip the test sign-in after account creation. */
 export const noTestAfterCreate = localFlag(NO_TEST_KEY);
+
+/** Set by the refresh flow so My Account can confirm success and signal the accepted credentials. */
+export const REFRESHED_KEY = 'passkeyRefreshed';
 
 /** Refresh every ES256 passkey on sign-in, even if its provider isn't on the refresh AAGUID list. */
 export const alwaysRefreshEs256 = localFlag('alwaysRefreshES256');

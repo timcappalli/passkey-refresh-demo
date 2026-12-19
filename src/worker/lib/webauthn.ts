@@ -48,8 +48,6 @@ export type PasskeyRow = {
   transports: string;
   aaguid: string;
   backed_up: number;
-  status: 'enabled' | 'disabled';
-  replaced_by: string | null;
   created_at: number;
   last_used_at: number | null;
 };

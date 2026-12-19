@@ -18,7 +18,7 @@ export const auth = new Hono<AppEnv>();
 
 /**
  * Request options. With no email these are discoverable-credential options (autofill and the
- * button). With an email (prefilled after a passkey refresh), the user's enabled passkeys go in
+ * button). With an email (prefilled after account creation), the user's passkeys go in
  * `allowCredentials` so the browser can go straight to the right credential.
  */
 auth.post('/options', async (c) => {
@@ -29,7 +29,7 @@ auth.post('/options', async (c) => {
   if (email) {
     const { results } = await c.env.DB.prepare(
       `SELECT p.id, p.transports FROM passkeys p JOIN users u ON u.id = p.user_id
-       WHERE u.email = ? AND p.status = 'enabled' ORDER BY p.created_at DESC`,
+       WHERE u.email = ? ORDER BY p.created_at DESC`,
     )
       .bind(email)
       .all<Pick<PasskeyRow, 'id' | 'transports'>>();
@@ -59,11 +59,17 @@ auth.post('/verify', async (c) => {
   if (!ceremony?.challenge) return c.json({ error: 'This sign-in attempt expired. Please try again.' }, 400);
 
   const passkey = await getPasskey(c.env, response.id);
-  if (!passkey || passkey.status !== 'enabled') {
-    // The client signals this credential as unknown so the provider can hide it.
+  if (!passkey) {
+    // The audit log tells a passkey replaced by a refresh apart from one we've never seen.
+    const replaced = await c.env.DB.prepare(
+      `SELECT 1 FROM audit_log WHERE credential_id = ? AND event = 'passkey_replaced' LIMIT 1`,
+    )
+      .bind(response.id)
+      .first();
+    // The client signals this credential as unknown so the provider can remove it.
     return c.json(
       {
-        error: passkey
+        error: replaced
           ? 'That passkey was replaced. Use your new passkey instead.'
           : 'We don’t recognize that passkey.',
         unknownCredential: true,

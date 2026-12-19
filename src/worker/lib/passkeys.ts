@@ -10,12 +10,12 @@ export async function insertPasskeyStmt(env: Env, userId: string, info: Registra
   const { credential, credentialBackedUp, aaguid } = info;
   const resolvedAaguid = await resolveAaguid(env, aaguid);
   return env.DB.prepare(
-    `INSERT INTO passkeys (id, user_id, public_key, alg, counter, transports, aaguid, backed_up, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'enabled', ?)
+    `INSERT INTO passkeys (id, user_id, public_key, alg, counter, transports, aaguid, backed_up, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        public_key = excluded.public_key, alg = excluded.alg, counter = excluded.counter,
        transports = excluded.transports, aaguid = excluded.aaguid, backed_up = excluded.backed_up,
-       status = 'enabled', replaced_by = NULL, created_at = excluded.created_at, last_used_at = NULL`,
+       created_at = excluded.created_at, last_used_at = NULL`,
   ).bind(
     credential.id,
     userId,

@@ -8,13 +8,13 @@ import {
   browserSupportsWebAuthnAutofill,
   sendSignal,
 } from '@simplewebauthn/browser';
-import { ApiError, alwaysRefreshEs256, api, noTestAfterCreate } from './api';
+import { ApiError, REFRESHED_KEY, alwaysRefreshEs256, api, noTestAfterCreate } from './api';
 import { passkeyIcon, refreshIcon, refreshOffIcon } from './icons';
 import { startAuthentication, startRegistration } from './webauthn';
 
 type RefreshInfo = { transports: string[]; providerName: string | null };
 type Next = { next: 'account' | 'signin' | 'refresh'; email?: string; refresh?: RefreshInfo };
-type SignInMode = 'default' | 'created' | 'refreshed';
+type SignInMode = 'default' | 'created';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -79,7 +79,7 @@ function showView(name: keyof typeof views) {
   for (const [key, el] of Object.entries(views)) el.hidden = key !== name;
 }
 
-/** Email the sign-in step is locked to (after account creation or a refresh), used to build an allowlist. */
+/** Email the sign-in step is locked to (after account creation), used to build an allowlist. */
 let knownEmail: string | null = null;
 /** Which sign-in screen is showing. Only the post-create test sign-in skips the passkey refresh. */
 let signInMode: SignInMode = 'default';
@@ -94,8 +94,8 @@ function showSignIn(mode: SignInMode, email?: string) {
   signinEmail.autocomplete = knownEmail ? 'username' : 'username webauthn';
   showView('signin');
   hideNotice(signinNotice);
-  // The home page sits beside sign in and create account. After creating an account or refreshing a
-  // passkey, it gives way to a single, centered sign-in panel.
+  // The home page sits beside sign in and create account. After creating an account, it gives way
+  // to a single, centered sign-in panel.
   const focused = mode !== 'default';
   homeMain.hidden = focused;
   homeAuth.hidden = false;
@@ -108,9 +108,6 @@ function showSignIn(mode: SignInMode, email?: string) {
   if (mode === 'created') {
     signinTitle.textContent = 'Sign in with your new passkey';
     signinLede.textContent = 'Your account is ready. Sign in once to make sure your passkey works.';
-  } else if (mode === 'refreshed') {
-    signinTitle.textContent = 'Use your new passkey';
-    signinLede.textContent = 'Your passkey has been refreshed. Sign in with it to continue.';
   } else {
     signinTitle.textContent = 'Sign in';
     signinLede.textContent = 'Welcome back. Use the passkey saved on your device or password manager.';
@@ -237,11 +234,10 @@ refreshStart.addEventListener('click', async () => {
   try {
     const optionsJSON = await api<PublicKeyCredentialCreationOptionsJSON>('/api/refresh/options', { body: {} });
     const response = await startRegistration({ optionsJSON });
-    const { next, email } = await api<Next>('/api/refresh/verify', {
-      body: { response, noTestAfterCreate: noTestAfterCreate.get() },
-    });
-    if (next === 'account') return location.assign('/account');
-    showSignIn('refreshed', email);
+    // The server deletes the old passkey and signs the user in: no second sign-in needed.
+    await api<Next>('/api/refresh/verify', { body: { response } });
+    sessionStorage.setItem(REFRESHED_KEY, '1');
+    location.assign('/account');
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
       showSignIn('default');

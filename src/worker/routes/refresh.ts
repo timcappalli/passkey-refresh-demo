@@ -5,7 +5,7 @@ import {
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
-import { type AppEnv, REFRESH_ALGS, rp } from '../lib/env';
+import { type AppEnv, REFRESH_ALGS, now, rp } from '../lib/env';
 import { consumeCeremony, getCeremony, setCeremonyChallenge } from '../lib/ceremony';
 import { mintSession } from '../lib/session';
 import { insertPasskeyStmt } from '../lib/passkeys';
@@ -54,7 +54,7 @@ refresh.post('/options', async (c) => {
 });
 
 refresh.post('/verify', async (c) => {
-  const body = await c.req.json<{ response: RegistrationResponseJSON; noTestAfterCreate?: boolean }>();
+  const body = await c.req.json<{ response: RegistrationResponseJSON }>();
   const ceremony = await getCeremony<RefreshPayload>(c, 'refresh');
   if (!ceremony?.challenge) return c.json({ error: 'Please sign in again to refresh your passkey.' }, 401);
   const { userId, oldCredentialId } = ceremony.payload;
@@ -85,24 +85,19 @@ refresh.post('/verify', async (c) => {
   // Ceremony is single-use once it succeeds.
   await consumeCeremony(c, 'refresh');
 
+  // Save the new passkey, delete the old one, and record the replacement, all in one transaction.
   const stmts = [await insertPasskeyStmt(c.env, userId, verification.registrationInfo)];
   if (newId !== oldCredentialId) {
     stmts.push(
-      c.env.DB.prepare(`UPDATE passkeys SET status = 'disabled', replaced_by = ? WHERE id = ? AND user_id = ?`).bind(
-        newId,
-        oldCredentialId,
-        userId,
-      ),
+      c.env.DB.prepare('DELETE FROM passkeys WHERE id = ? AND user_id = ?').bind(oldCredentialId, userId),
+      c.env.DB.prepare(
+        `INSERT INTO audit_log (user_id, event, credential_id, detail, created_at) VALUES (?, 'passkey_replaced', ?, ?, ?)`,
+      ).bind(userId, oldCredentialId, JSON.stringify({ replacedBy: newId }), now()),
     );
   }
   await c.env.DB.batch(stmts);
 
-  if (body.noTestAfterCreate) {
-    await mintSession(c, userId);
-    return c.json({ next: 'account' });
-  }
-  // The browser already knows who this is: return the email so the sign-in step can be prefilled
-  // and use an allowlist instead of the account picker.
-  const user = await c.env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(userId).first<{ email: string }>();
-  return c.json({ next: 'signin', email: user?.email });
+  // The user already signed in with the old passkey at the start of the refresh: no second sign-in.
+  await mintSession(c, userId);
+  return c.json({ next: 'account' });
 });

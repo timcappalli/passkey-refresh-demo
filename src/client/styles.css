@@ -850,11 +850,6 @@ main {
   border-top: 0;
 }
 
-.passkey.is-disabled .passkey__icon,
-.passkey.is-disabled .passkey__name {
-  opacity: 0.55;
-}
-
 @media (max-width: 640px) {
   .passkey {
     grid-template-columns: 40px minmax(0, 1fr);
@@ -911,65 +906,6 @@ main {
   color: var(--text-3);
 }
 
-.inactive-passkeys {
-  border-top: 1px solid var(--line);
-}
-
-.inactive-passkeys > summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 28px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-2);
-  cursor: pointer;
-  list-style: none;
-}
-
-.inactive-passkeys > summary::-webkit-details-marker {
-  display: none;
-}
-
-.inactive-passkeys > summary::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(-45deg);
-  transition: transform 0.15s;
-}
-
-.inactive-passkeys[open] > summary::before {
-  transform: rotate(45deg);
-}
-
-.inactive-passkeys > summary:hover {
-  color: var(--text);
-}
-
-.inactive-passkeys > summary:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: -2px;
-}
-
-.inactive-passkeys .count {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--muted-badge-bg);
-  color: var(--muted-badge);
-  font-size: 11.5px;
-  display: inline-grid;
-  place-items: center;
-}
-
-.inactive-passkeys .passkey:first-child {
-  border-top: 1px solid var(--line);
-}
-
 .field input[readonly] {
   background: var(--surface-2);
   color: var(--text-2);
@@ -1008,11 +944,6 @@ main {
 .badge--alg.is-pqc {
   border-color: color-mix(in srgb, var(--brand) 50%, transparent);
   color: var(--brand);
-}
-
-.badge--replaced {
-  background: var(--warn-bg);
-  color: var(--warn);
 }
 
 .passkey__actions {
