@@ -3,7 +3,7 @@
 A Cloudflare Workers demo of a **passkey algorithm upgrade**.
 Accounts are created with an ES256-only passkey.
 When someone signs in with an ES256 passkey, the app shows a **Refresh your passkey** interstitial.
-That screen re-registers the account under the same `user.id`, offering ML-DSA-87, ML-DSA-65, ML-DSA-44 and then ES384, with no `excludeCredentials`, so the credential manager/authenticator overwrites the old credential.
+That screen re-registers the account under the same `user.id`, offering ML-DSA-87, ML-DSA-65, ML-DSA-44 and then ES384, excluding the account's other passkeys (never the old one), so the credential manager/authenticator overwrites the old credential and a different one holding another of the account's passkeys refuses instead of overwriting it.
 
 The demo is dressed as a fictional retailer, "Juniper & Co."
 
@@ -45,7 +45,7 @@ mise run dev          # http://localhost:5173
   - Signing in with an **ES256** passkey doesn't create a session. It opens the refresh interstitial instead.
   - **Refresh AAGUID list:** `src/worker/data/refresh_aaguids.json` is a JSON array of AAGUIDs for providers that support ES384 or better. When it's empty, every ES256 passkey is refreshed. When it has entries, only ES256 passkeys whose AAGUID is on the list are refreshed. Any other passkey signs in normally.
   - The exception is the test sign-in right after account creation. It goes straight to My Account, but only for the credential this browser just created (tracked by a short-lived `postcreate` ceremony cookie). Choosing **Start over** and signing in from the main page still shows the refresh.
-  - The refresh asks for `ML-DSA-87, ML-DSA-65, ML-DSA-44, ES384` with the same `user.id` and empty `excludeCredentials`. The `hints` come from the transports of the passkey just used.
+  - The refresh asks for `ML-DSA-87, ML-DSA-65, ML-DSA-44, ES384` with the same `user.id` and the account's other passkeys in `excludeCredentials`. The `hints` come from the transports of the passkey just used.
   - Once the refresh succeeds, the new passkey is saved, the old one is deleted, and the replacement is recorded in the `audit_log` table, all in one transaction. The user already signed in with the old passkey, so the app creates a session and goes straight to My Account. It shows **Your passkey has been refreshed.** and calls `signalAllAcceptedCredentials` with the account's remaining passkeys.
 - **`alwaysRefreshES256`:** the small refresh icon at the bottom right of the home page toggles `localStorage.alwaysRefreshES256`. When it's `true`, signing in with any ES256 passkey opens the refresh, even if its provider isn't on the refresh AAGUID list. This lets providers that aren't on the list yet test the flow.
 - **`noTestAfterCreate`:** set `localStorage.noTestAfterCreate` to `true` (from the browser console) to have account creation go straight to My Account instead of asking for a test sign-in.

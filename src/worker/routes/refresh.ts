@@ -9,14 +9,14 @@ import { type AppEnv, REFRESH_ALGS, now, rp } from '../lib/env';
 import { consumeCeremony, getCeremony, setCeremonyChallenge } from '../lib/ceremony';
 import { mintSession } from '../lib/session';
 import { insertPasskeyStmt } from '../lib/passkeys';
-import { coseAlg, transportsToHints, withoutAttestation } from '../lib/webauthn';
+import { type PasskeyRow, coseAlg, parseTransports, transportsToHints, withoutAttestation } from '../lib/webauthn';
 import type { RefreshPayload } from './auth';
 
 export const refresh = new Hono<AppEnv>();
 
 /**
  * Creation options that overwrite the legacy credential: same user handle, PQC + ES384 algorithms,
- * no excludeCredentials, and hints derived from the transports of the passkey just used (plus a
+ * the account's other passkeys (never the old one) in excludeCredentials, and hints derived from the transports of the passkey just used (plus a
  * cross-platform attachment when those hints target a security key).
  */
 refresh.post('/options', async (c) => {
@@ -27,6 +27,13 @@ refresh.post('/options', async (c) => {
     .bind(ceremony.payload.userId)
     .first<{ id: string; name: string; email: string }>();
   if (!user) return c.json({ error: 'Account not found.' }, 404);
+
+  // Exclude the account's other passkeys so a different credential manager holding one refuses instead
+  // of quietly overwriting it (they share this user handle). Never exclude the old passkey: its
+  // credential manager would refuse the request.
+  const { results: others } = await c.env.DB.prepare('SELECT id, transports FROM passkeys WHERE user_id = ? AND id != ?')
+    .bind(user.id, ceremony.payload.oldCredentialId)
+    .all<Pick<PasskeyRow, 'id' | 'transports'>>();
 
   const { rpID, rpName } = rp(c.env);
   const hints = transportsToHints(ceremony.payload.transports);
@@ -40,7 +47,7 @@ refresh.post('/options', async (c) => {
     userDisplayName: user.name,
     attestationType: 'direct',
     supportedAlgorithmIDs: REFRESH_ALGS,
-    excludeCredentials: [],
+    excludeCredentials: others.map((p) => ({ id: p.id, transports: parseTransports(p) as AuthenticatorTransport[] })),
     authenticatorSelection: {
       residentKey: 'required',
       userVerification: 'required',
